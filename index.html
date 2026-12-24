@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>繩命共同體｜雙人綁繩跑酷</title>
-<!-- tied-parkour v12 cute sticker rescue text + slower easier rescue --><style>
+<!-- tied-parkour v13 no rescue time limit: miss as many times as you need, climb-progress bar --><style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#2b2140;
     font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
@@ -132,8 +132,16 @@
     text-shadow:0 1px 0 rgba(255,255,255,.75);z-index:2}
   #rescueNeedle{position:absolute;top:-2px;bottom:-2px;width:7px;margin-left:-3.5px;border-radius:4px;
     background:#fff;box-shadow:0 0 0 2px #33224d,0 0 10px rgba(255,255,255,.9);z-index:3}
-  #rescueStrainWrap{height:8px;margin-top:6px;border-radius:99px;background:rgba(138,90,51,.22);overflow:hidden}
-  #rescueStrain{height:100%;width:100%;border-radius:99px;background:#4fd08a;transition:width .15s linear}
+  #rescueProgWrap{display:flex;align-items:center;gap:7px;margin-top:6px}
+  #rescueProgLabel{flex:none;font-size:12.5px;font-weight:900;color:#6b4226;white-space:nowrap;
+    font-family:ui-rounded,"SF Pro Rounded","PingFang TC","Microsoft JhengHei",system-ui,sans-serif}
+  #rescueProgTrack{flex:1;height:13px;border-radius:99px;overflow:hidden;
+    background:rgba(138,90,51,.18);border:2px solid #8a5a33;
+    box-shadow:inset 0 2px 4px rgba(107,66,38,.25)}
+  #rescueProg{height:100%;width:0%;border-radius:99px;
+    background:linear-gradient(90deg,#6fe89a,#22a866 55%,#ffd94d);
+    transition:width .25s ease-out}
+  #rescueProgGoal{flex:none;font-size:13px;line-height:1}
   /* sticker-style popup: cream bubble, warm brown outline, soft drop edge */
   #rescueFeedback{position:fixed;top:34%;left:50%;transform:translate(-50%,-50%) scale(1);z-index:27;
     font-family:ui-rounded,"SF Pro Rounded","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
@@ -159,7 +167,9 @@
     #rescueUI{top:calc(48px + env(safe-area-inset-top));padding:3px 12px 5px}
     #rescuePrompt{font-size:13.5px}
     #rescueBar{height:19px;margin-top:2px}
-    #rescueStrainWrap{margin-top:4px;height:6px}
+    #rescueProgWrap{margin-top:4px}
+    #rescueProgTrack{height:10px}
+    #rescueProgLabel{font-size:11px}
     #rescueFeedback{font-size:36px;top:45%}
   }
   #levelGrid{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px;max-height:132px;overflow-y:auto;padding:2px}
@@ -405,7 +415,7 @@
     <div id="rescuePerfectLabel">✨完美✨</div>
     <div id="rescueNeedle"></div>
   </div>
-  <div id="rescueStrainWrap"><div id="rescueStrain"></div></div>
+  <div id="rescueProgWrap"><span id="rescueProgLabel">🪢 爬上來進度</span><div id="rescueProgTrack"><div id="rescueProg"></div></div><span id="rescueProgGoal">🏁</span></div>
 </div>
 <div id="rescueFeedback"></div>
 <div id="scrollCue">⌄ 往下滑還有</div>
@@ -865,8 +875,6 @@ const AudioSys={
       const f=2300+Math.random()*700;
       this.tone(f,f*1.35,0.09,'sine',0.045,0,this.musicBus);
       this.tone(f*1.1,f*1.45,0.08,'sine',0.04,0.13,this.musicBus)}
-    if(rescue&&this.step%4===0) // soft tension pulse under the needle
-      this.tone(m.root/2,m.root/2,m.step*1.6,'sine',0.055,0,this.musicBus);
     this.step++;
   }
 };
@@ -1383,8 +1391,9 @@ function checkEvents(dt){
    「爬！」 — press when the needle is in the GOLD perfect zone (big
    climb) or the GREEN good zone (normal climb); miss and they slip a
    little. The anchor holds their jump button to 「拉住！」 brace
-   (strain drains slower, climbs stronger) and shuffles along the edge.
-   Strain runs out or the anchor leaves the platform -> both fall. */
+   (climbs stronger) and shuffles along the edge.
+   v13: NO time limit — miss as many times as you need and keep
+   trying; only the anchor leaving the platform ends it in a fall. */
 /* playful teasing rescue copy: gentle, rotates, never same line twice */
 const RESCUE_LINES={
   miss:['看來你喜歡被吊著～','哎呀，又滑下去了','吊著看風景啊？','差一點點啦～'],
@@ -1401,11 +1410,11 @@ function pickRescueLine(cat){
   rescueLineLast[cat]=i;return arr[i];
 }
 function rescueParams(level,tutorial){
-  // v12: much slower + wider — first-time players should almost always climb out
+  // v12 slow + wide; v13 no time limit at all — keep trying until up
   const d=Math.min(12,Math.max(0,level-1));
   return tutorial
-    ?{speed:0.30,goodHalf:0.30,perfHalf:0.12,strain:25}
-    :{speed:0.38+d*0.031,goodHalf:0.26-d*0.0045,perfHalf:0.10-d*0.0025,strain:20};
+    ?{speed:0.30,goodHalf:0.30,perfHalf:0.12}
+    :{speed:0.38+d*0.031,goodHalf:0.26-d*0.0045,perfHalf:0.10-d*0.0025};
 }
 function needlePosOf(r){
   const ph=((r.phase%2)+2)%2;
@@ -1419,7 +1428,7 @@ function startRescue(dangler,anchor){
   const dx=cx(dangler)-ax,dy=cy(dangler)-ay;
   G.rescue={
     dangler:dangler===P1?1:2,anchor:anchor===P1?1:2,
-    progress:0,strain:prm.strain,strainMax:prm.strain,
+    progress:0,best:0,
     speed:prm.speed,goodHalf:prm.goodHalf,perfHalf:prm.perfHalf,
     phase:0,pressCd:0.45,brace:false,tutorial,
     theta:Math.atan2(dx,Math.max(30,dy)),thetaVel:clamp(dangler.vx/420,-1.2,1.2),
@@ -1470,8 +1479,9 @@ function judgeRescuePress(pos){
   dangler.heaveT=0.38;anchor.heaveT=0.38;
   r.bounceT=0;r.bounceAmp=kind==='miss'?26:15;
   if(kind==='miss'){
-    r.progress=Math.max(0,r.progress-0.03);
-    r.strain=Math.max(0,r.strain-0.5);
+    // gentle slip, but never below half of the best progress reached
+    // this rescue — persistence always wins eventually, no timer
+    r.progress=Math.max((r.best||0)*0.5,r.progress-0.03);
     r.len=Math.min(r.startLen+14,r.len+8);
     G.shake=Math.max(G.shake,4);AudioSys.slipMiss();
     puff(cx(dangler),cy(dangler),5);
@@ -1484,7 +1494,7 @@ function judgeRescuePress(pos){
   const braceBonus=r.brace?1.25:1;
   const gain=(kind==='perfect'?0.38:0.26)*braceBonus*swingBonus;
   r.progress=Math.min(1,r.progress+gain);
-  r.strain=Math.min(r.strainMax,r.strain+(kind==='perfect'?2:1));
+  r.best=Math.max(r.best||0,r.progress);
   AudioSys.heave();
   if(kind==='perfect'){AudioSys.perfectPull();sparkle(cx(dangler),cy(dangler)-40);
     sparkle(cx(anchor),cy(anchor)-50)}
@@ -1591,10 +1601,7 @@ function updateRescue(dt,in1,in2){
     judgeRescuePress(pos);
     if(!G.rescue)return; // rescued!
   }
-  // --- strain ---
-  r.strain-=dt*(r.brace?0.55:1);
-  if(r.strain<=0){toast('繩子撐不住了——');endRescue(false);return}
-  if(r.strain<4)G.creakT-=dt,G.creakT<=0&&(AudioSys.creak(),G.creakT=0.45);
+  // v13: no timer — the dangler can keep trying until they climb out
   // camera keeps both + the bar in view
   const mx=(cx(P1)+cx(P2))/2,my=(cy(P1)+cy(P2))/2;
   const sep=dist(cx(P1),cy(P1),cx(P2),cy(P2));
@@ -1608,7 +1615,7 @@ function updateRescue(dt,in1,in2){
   updateParticles(dt);
   AudioSys.updateMusic(dt,true);
 }
-/* rescue UI (DOM): gold perfect zone, green good zone, needle, strain */
+/* rescue UI (DOM): gold perfect zone, green good zone, needle, climb progress */
 function myPlayerNum(){
   if(G.mode==='online')return Net.role==='host'?1:2;
   return 1;
@@ -1638,15 +1645,16 @@ function syncRescueUI(){
     r.needleShown=pos;
   }
   needle.style.left=(pos*100)+'%';
-  const strain01=clamp(r.strain/r.strainMax,0,1);
-  const st=$('rescueStrain');
-  st.style.width=(strain01*100)+'%';
-  st.style.background=strain01>0.45?'#4fd08a':strain01>0.22?'#ffb03a':'#ff5a6e';
+  const prog01=clamp(r.progress||0,0,1);
+  $('rescueProg').style.width=(prog01*100)+'%';
+  const pl=$('rescueProgLabel');
+  const plText='🪢 爬上來進度 '+Math.round(prog01*100)+'%';
+  if(pl.textContent!==plText)pl.textContent=plText;
   const mine=myPlayerNum();
   const dCh=CHARS[r.dangler===1?G.char1:G.char2];
   let prompt;
   if(G.mode==='2p')prompt='<span class="tease">好好自救啊～快爬～</span>'+dCh.emoji+'看準<span class="gold">金色區</span>按「爬！」，上面的人按住「拉住！」';
-  else if(mine===r.dangler)prompt='<span class="tease">好好自救啊～快爬～</span>看準<span class="gold">金色區</span>按「爬！」，左右盪靠近平台';
+  else if(mine===r.dangler)prompt='<span class="tease">好好自救啊～快爬～</span>看準<span class="gold">金色區</span>按「爬！」，不急，慢慢來';
   else if(!r.brace&&(r.age||0)>1.4)prompt='<span class="tease">拉住啊，他在自救欸！</span>按住「拉住！」別放手';
   else prompt='拉住他！看'+(G.mode==='ai'?'奶茶':'他')+'<span class="tease">好好自救～</span>按住「拉住！」別放手';
   if(r.tutorial)prompt+='（第一次慢慢來）';
@@ -2029,15 +2037,14 @@ function drawRope(t){
   const ax=cx(P1),ay=feet(P1)-CHARS[G.char1].h*0.36,bx=cx(P2),by=feet(P2)-CHARS[G.char2].h*0.36;
   const d=dist(ax,ay,bx,by),taut=d>ROPE*0.96||!!G.rescue;
   const stretch=Math.max(0,d-ROPE);
-  const fray=G.rescue&&G.rescue.strain<G.rescue.strainMax*0.3;
   const slack=clamp(1-d/ROPE,0,1);
   const sag=slack*86+6;
   const mx=(ax+bx)/2,my=(ay+by)/2+sag;
   ctx.lineCap='round';
-  ctx.strokeStyle=fray?'#ff2438':taut?(stretch>46?'#ff2e63':'#e8506b'):'#a86a3d';
+  ctx.strokeStyle=taut?(stretch>46?'#ff2e63':'#e8506b'):'#a86a3d';
   ctx.lineWidth=taut?clamp(6.4-stretch*0.03,3.4,6.4):7;
   ctx.beginPath();ctx.moveTo(ax,ay);
-  if(taut){const ja=fray?7:3,jx=(Math.random()-0.5)*ja,jy=(Math.random()-0.5)*ja;
+  if(taut){const jx=(Math.random()-0.5)*3,jy=(Math.random()-0.5)*3;
     ctx.quadraticCurveTo(mx+jx,my-14+clamp(stretch*0.13,0,13)+jy,bx,by)}
   else ctx.quadraticCurveTo(mx,my,bx,by);
   ctx.stroke();
@@ -3210,7 +3217,6 @@ function sendSnapshot(){
     seesaw:G.platforms.filter(p=>p.type==='seesaw').map(p=>Math.round(p.angle*1000)/1000),
     bubble:G.bubble.t>0?G.bubble.text:'',winner:G.clearWinner||0,
     rescue:G.rescue?{d:G.rescue.dangler,prog:Math.round(G.rescue.progress*1000)/1000,
-      strain:Math.round(G.rescue.strain*10)/10,strainMax:G.rescue.strainMax,
       phase:Math.round(G.rescue.phase*1000)/1000,speed:G.rescue.speed,
       goodHalf:G.rescue.goodHalf,perfHalf:G.rescue.perfHalf,
       fbKind:G.rescue.fbKind,fbSeq:G.rescue.fbSeq,fbT:Math.round(G.rescue.fbT*100)/100,
@@ -3251,7 +3257,7 @@ function applySnapshot(snap){
     if(!G.rescue||G.rescue.dangler!==sr.d)AudioSys.rescueStart();
     const prevSeq=G.rescue?G.rescue.fbSeq:0;
     G.rescue={dangler:sr.d,anchor:sr.d===1?2:1,progress:sr.prog,
-      strain:sr.strain,strainMax:sr.strainMax,phase:sr.phase,speed:sr.speed,
+      phase:sr.phase,speed:sr.speed,
       goodHalf:sr.goodHalf,perfHalf:sr.perfHalf,fbKind:sr.fbKind,
       fbSeq:sr.fbSeq,fbT:sr.fbT,fbLine:sr.fbLine||'',age:sr.age||0,
       brace:!!sr.brace,tutorial:!!sr.tutorial,
