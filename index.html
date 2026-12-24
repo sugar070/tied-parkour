@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>繩命共同體｜雙人綁繩跑酷</title>
-<!-- tied-parkour v8 resume save + fixed room code + separate room slots per friend --><style>
+<!-- tied-parkour v9 rhythm rope rescue: dangling player times the needle (gold perfect zone), partner braces --><style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#2b2140;
     font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
@@ -105,6 +105,44 @@
     z-index:25;background:rgba(30,20,50,.72);color:#fff;padding:9px 20px;border-radius:999px;
     font-size:16px;font-weight:800;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;white-space:nowrap}
   #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  /* ---------- rhythm rope-rescue UI ---------- */
+  #rescueUI{position:fixed;top:calc(56px + env(safe-area-inset-top));left:50%;
+    transform:translateX(-50%);z-index:26;width:min(540px,94vw);pointer-events:none;
+    background:rgba(30,20,50,.66);border:2px solid rgba(255,255,255,.35);border-radius:18px;
+    padding:7px 14px 9px;backdrop-filter:blur(4px);box-shadow:0 8px 26px rgba(0,0,0,.35);
+    transition:opacity .18s}
+  #rescueUI.hidden{opacity:0}
+  #rescuePrompt{text-align:center;color:#fff;font-size:17px;font-weight:900;line-height:1.3;
+    text-shadow:0 1px 4px rgba(0,0,0,.5);white-space:nowrap}
+  #rescuePrompt .gold{color:#ffd94d}
+  #rescueBar{position:relative;height:28px;margin-top:5px;border-radius:999px;overflow:hidden;
+    background:linear-gradient(90deg,#8a3b4a,#a8485c 50%,#8a3b4a);
+    border:2px solid rgba(255,255,255,.65);box-shadow:inset 0 2px 6px rgba(0,0,0,.45)}
+  #rescueGood{position:absolute;top:0;bottom:0;background:linear-gradient(180deg,#6fe89a,#22a866)}
+  #rescuePerfect{position:absolute;top:0;bottom:0;
+    background:linear-gradient(180deg,#fff3a6,#ffd94d 45%,#ff9d2e);
+    box-shadow:0 0 14px 3px rgba(255,217,77,.95),inset 0 0 0 2px #fff7cc}
+  #rescuePerfectLabel{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+    font-size:13px;font-weight:900;color:#7a4a00;letter-spacing:.14em;white-space:nowrap;
+    text-shadow:0 1px 0 rgba(255,255,255,.75);z-index:2}
+  #rescueNeedle{position:absolute;top:-2px;bottom:-2px;width:7px;margin-left:-3.5px;border-radius:4px;
+    background:#fff;box-shadow:0 0 0 2px #33224d,0 0 10px rgba(255,255,255,.9);z-index:3}
+  #rescueStrainWrap{height:8px;margin-top:6px;border-radius:99px;background:rgba(255,255,255,.22);overflow:hidden}
+  #rescueStrain{height:100%;width:100%;border-radius:99px;background:#4fd08a;transition:width .15s linear}
+  #rescueFeedback{position:fixed;top:34%;left:50%;transform:translate(-50%,-50%) scale(1);z-index:27;
+    font-size:52px;font-weight:900;pointer-events:none;opacity:0;white-space:nowrap;
+    text-shadow:0 3px 0 rgba(0,0,0,.25),0 6px 22px rgba(0,0,0,.4)}
+  #rescueFeedback.perfect{color:#ffd94d;-webkit-text-stroke:2px #a86a00}
+  #rescueFeedback.good{color:#6fe89a;-webkit-text-stroke:2px #14663c}
+  #rescueFeedback.miss{color:#ff8fa3;-webkit-text-stroke:2px #8a2438}
+  .tbtn.rescueAct{font-size:21px;letter-spacing:.02em}
+  @media (max-height:380px){
+    #rescueUI{top:calc(48px + env(safe-area-inset-top));padding:3px 12px 5px}
+    #rescuePrompt{font-size:13.5px}
+    #rescueBar{height:19px;margin-top:2px}
+    #rescueStrainWrap{margin-top:4px;height:6px}
+    #rescueFeedback{font-size:38px;top:40%}
+  }
   #levelGrid{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px;max-height:132px;overflow-y:auto;padding:2px}
   .lvBtn{width:48px;height:48px;border-radius:14px;font-size:17px;font-weight:900;color:#5b3a7d;
     background:#efe7f7;box-shadow:0 4px 0 rgba(90,50,130,.18)}
@@ -340,12 +378,23 @@
 </div>
 
 <div id="toast"></div>
+<div id="rescueUI" class="hidden">
+  <div id="rescuePrompt">拉他上來！</div>
+  <div id="rescueBar">
+    <div id="rescueGood"></div>
+    <div id="rescuePerfect"></div>
+    <div id="rescuePerfectLabel">✨完美✨</div>
+    <div id="rescueNeedle"></div>
+  </div>
+  <div id="rescueStrainWrap"><div id="rescueStrain"></div></div>
+</div>
+<div id="rescueFeedback"></div>
 <div id="scrollCue">⌄ 往下滑還有</div>
 
 <div class="overlay" id="homeScreen">
   <div class="panel">
     <h1 class="title">🪢 繩命共同體</h1>
-    <p class="subtitle">兩個人被繩子綁在一起跑酷<br>一個掉下去，另一個也會被拖下去！</p>
+    <p class="subtitle">兩個人被繩子綁在一起跑酷<br>一個掉下去，另一個也會被拖下去！<br>掉下去別慌，夥伴拉你上來——看準節奏按「爬！」</p>
     <button class="bigBtn btnPurple" id="btnOnline">🌐 跟朋友連線玩</button>
     <p class="ctrlLine">朋友在他家、你在你家，各拿一支手機就能一起跑。開房間把房間碼或連結傳給他就好。</p>
     <button class="bigBtn btnOrange" id="btnAI">🧋 先跟奶茶玩</button>
@@ -694,6 +743,13 @@ const AudioSys={
   plate(){this.tone(520,520,0.09,'square',0.14)},
   clear(){[523,659,784,1047,784,1047].forEach((f,i)=>this.tone(f,f,0.24,'triangle',0.26,i*0.13))},
   click(){this.tone(700,900,0.07,'sine',0.16)},
+  rescueStart(){this.tone(660,660,0.12,'square',0.16);this.tone(880,880,0.16,'square',0.16,0.11)},
+  heave(){this.tone(190,95,0.20,'triangle',0.30);this.noise(0.14,0.12,700)},
+  perfectPull(){[880,1175,1568,2093].forEach((f,i)=>this.tone(f,f,0.20,'sine',0.26,i*0.06));
+    this.noise(0.18,0.05,7000)},
+  goodPull(){this.tone(660,660,0.13,'triangle',0.24);this.tone(880,880,0.17,'triangle',0.24,0.08)},
+  slipMiss(){this.tone(330,130,0.26,'sawtooth',0.16);this.noise(0.20,0.14,900)},
+  rescueDone(){[523,659,784,1047].forEach((f,i)=>this.tone(f,f,0.22,'triangle',0.27,i*0.10))},
   // cheerful loop; scale/tempo shift per theme
   scales:[[0,2,4,7,9],[0,2,3,7,9],[0,2,4,5,9],[0,4,7,9,11],[0,2,5,7,9],[0,3,5,7,10],[0,2,4,7,11]],
   roots:[262,247,294,330,220,196,277],
@@ -745,10 +801,11 @@ const G={
   cam:{x:200,y:300,zoom:1},particles:[],bubble:{text:'',t:0},toastT:0,
   levelSeedSalt:(Math.random()*1e9)|0,goalHintT:0,plateHintT:0,creakT:0,
   char1:'candy',char2:'cookie',sessionActive:false,nextSeed:null,
+  rescue:null,rescueCd:0,
 };
 function makePlayer(kind,x,y){return{kind,x,y,w:36,h:42,vx:0,vy:0,face:1,grounded:false,standing:null,
   coyote:0,jumpBuf:0,jumpHeld:false,jumpCut:false,squash:0,blink:Math.random()*3,stun:0,hurtCd:0,
-  hangT:0,hangCd:0,rescueT:0,ai:{stuckT:0,lastX:x,waitT:0,jumpHoldT:0,hesitate:0,anchorT:0}}}
+  hangT:0,hangCd:0,rescueT:0,hangSustain:0,heaveT:0,ai:{stuckT:0,lastX:x,waitT:0,jumpHoldT:0,hesitate:0,anchorT:0}}}
 let P1=makePlayer('candy',90,258),P2=makePlayer('cookie',160,258);
 const cx=p=>p.x+p.w/2, cy=p=>p.y+p.h/2, feet=p=>p.y+p.h;
 
@@ -857,9 +914,10 @@ function genLevel(level){
   respawn(true);
 }
 function respawn(snapCam){
+  G.rescue=null;
   const cp=G.checkpoint;
   P1.x=cp.x-46;P1.y=cp.y-P1.h;P2.x=cp.x+24;P2.y=cp.y-P2.h;
-  [P1,P2].forEach(p=>{p.vx=0;p.vy=0;p.face=1;p.standing=null;p.grounded=false;p.stun=0;p.hangT=0});
+  [P1,P2].forEach(p=>{p.vx=0;p.vy=0;p.face=1;p.standing=null;p.grounded=false;p.stun=0;p.hangT=0;p.hangSustain=0;p.heaveT=0});
   if(snapCam){G.cam.x=cx(P1)+40;G.cam.y=cp.y-90}
 }
 function topAt(p,x){ if(p.type==='seesaw')return p.y+Math.tan(p.angle)*(x-(p.x+p.w/2)); return p.y }
@@ -874,7 +932,8 @@ let jumpQueued={p1:false,p2:false};
 addEventListener('keydown',e=>{
   if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code))e.preventDefault();
   if(e.repeat)return;keys[e.code]=true;AudioSys.unlock();
-  if(e.code==='KeyW')jumpQueued.p1=true;
+  if(e.code==='KeyW'){jumpQueued.p1=true;
+    if(G.rescue&&G.rescue.needleShown!==undefined)G.rescuePressNp=G.rescue.needleShown}
   if(e.code==='ArrowUp'){jumpQueued.p2=true;if(G.mode==='online')jumpQueued.p1=true}
   if(e.code==='KeyP'||e.code==='Escape')togglePause();
   if(e.code==='KeyR'&&(G.state==='play'||G.state==='pause'))restartLevel();
@@ -888,7 +947,9 @@ addEventListener('keyup',e=>{keys[e.code]=false});
 document.querySelectorAll('.tbtn').forEach(btn=>{
   const k=btn.dataset.k;
   const on=e=>{e.preventDefault();AudioSys.unlock();touchIn[k]=true;btn.classList.add('on');
-    if(k==='p1jump')jumpQueued.p1=true; if(k==='p2jump')jumpQueued.p2=true};
+    if(k==='p1jump'){jumpQueued.p1=true;
+      if(G.rescue&&G.rescue.needleShown!==undefined)G.rescuePressNp=G.rescue.needleShown}
+    if(k==='p2jump')jumpQueued.p2=true};
   const off=e=>{e.preventDefault();touchIn[k]=false;btn.classList.remove('on')};
   btn.addEventListener('pointerdown',on);
   btn.addEventListener('pointerup',off);
@@ -938,18 +999,10 @@ function aiInput(dt){
     targetX=cx(partner)+lead;
     if(cx(me)>cx(partner)+165&&partner.grounded)standStill=true;
   }
-  // if partner is hanging below on the rope, anchor / pull them up
   const ropeD=dist(cx(me),cy(me),cx(partner),cy(partner));
-  const partnerHanging=!partner.grounded&&cy(partner)>cy(me)+50&&ropeD>ROPE*0.82;
-  if(partnerHanging&&me.grounded){
-    const away=cx(me)>=cx(partner)?1:-1;
-    if(groundAhead(cx(me),feet(me),away)){out.left=away<0;out.right=away>0}
-    ai.anchorT-=dt;
-    if(ai.anchorT<=0){out.jumpPressed=true;ai.jumpHoldT=0.26;ai.anchorT=1.5;
-      out.left=away<0;out.right=away>0} // hop away to yank partner up
-    out.jumpHeld=ai.jumpHoldT>0;
-    return out;
-  }
+  // partner dangling below -> the rhythm rescue state takes over
+  // (handled in updateRescue); AI just holds still here meanwhile
+  if(!partner.grounded&&cy(partner)>cy(me)+60&&ropeD>ROPE*0.85&&me.grounded)return out;
   let dir=0;
   if(!standStill&&targetX!==null){
     if(cx(me)<targetX-14)dir=1;else if(cx(me)>targetX+14)dir=-1;
@@ -981,11 +1034,6 @@ function aiInput(dt){
     }
   }
   if(me.grounded&&standStill&&cy(partner)<cy(me)-130&&ropeD>ROPE*0.9){out.jumpPressed=true;ai.jumpHoldT=0.3}
-  // scramble up the rope when hanging
-  if(!me.grounded&&ropeD>ROPE*0.92&&partner.grounded&&cy(me)>cy(partner)+60){
-    me.hangT+=dt;
-    if(me.hangT>0.9){out.jumpPressed=true;ai.jumpHoldT=0.2;me.hangT=0}
-  }else me.hangT=0;
   // stuck? hop. really stuck? bigger hop toward partner
   if(me.grounded&&dir!==0&&Math.abs(me.vx)<24){ai.stuckT+=dt;
     if(ai.stuckT>0.9){out.jumpPressed=true;ai.jumpHoldT=0.32;ai.stuckT=0}
@@ -1046,12 +1094,6 @@ function stepPlayer(p,inp,dt,speedMul){
   if(p.jumpBuf>0&&p.stun<=0&&p.coyote>0){
     p.vy=-JUMP_V;p.grounded=false;p.standing=null;p.coyote=0;p.jumpBuf=0;
     p.squash=-0.35;AudioSys.jump();puff(cx(p),feet(p),5);
-  }else if(p.stun<=0&&p.hangCd<=0&&(inp.jumpPressed||inp.jumpHeld)&&
-      ropeD>ROPE*0.85&&partner.grounded&&cy(p)>cy(partner)+50){
-    // hanging on the rope: hold jump to scramble/climb toward partner
-    const a=Math.atan2(cy(partner)-cy(p),cx(partner)-cx(p));
-    p.vx+=Math.cos(a)*320;p.vy=Math.min(p.vy,-540);p.jumpBuf=0;p.hangCd=0.55;
-    p.squash=-0.3;AudioSys.jump();puff(cx(p),cy(p),4);
   }
   if(!inp.jumpHeld&&p.vy<-330&&!p.jumpCut){p.vy=-330;p.jumpCut=true}
   if(p.grounded)p.jumpCut=false;
@@ -1134,6 +1176,7 @@ function sparkle(x,y){for(let i=0;i<10;i++){const a=Math.random()*6.28;
 
 function failTogether(reason){
   if(G.state!=='play')return;
+  G.rescue=null;G.rescueCd=1.2;
   G.falls++;updateHUD();saveSession();
   if(reason==='fall'){
     G.state='falling';G.fallTimer=1.05;AudioSys.fall();G.shake=7;
@@ -1200,9 +1243,273 @@ function checkEvents(dt){
   const inGoal=p=>cx(p)>G.goal.zoneL&&cx(p)<G.goal.zoneR&&Math.abs(feet(p)-G.goal.y)<70;
   const g1=inGoal(P1),g2=inGoal(P2);
   if(g1||g2){levelClear(g1&&g2?0:(g1?1:2));return}
-  // fall: either one below the line -> BOTH go down together
-  if(cy(P1)>G.fallY||cy(P2)>G.fallY)failTogether('fall');
+  // fall: below the line with nobody grounded to hold the rope ->
+  // BOTH go down together. If the partner is grounded, the rhythm
+  // rescue gets its chance first (tryStartRescue runs before this).
+  if(cy(P1)>G.fallY||cy(P2)>G.fallY){
+    const low=cy(P1)>G.fallY?P1:P2,other=low===P1?P2:P1;
+    if(other.grounded&&!G.rescue)startRescue(low,other);
+    else failTogether('fall');
+  }
 }
+/* ================= rhythm rope rescue =================
+   One player dangles in a pit on the rope; the partner braces above.
+   The DANGLING player plays the needle: their jump button becomes
+   「爬！」 — press when the needle is in the GOLD perfect zone (big
+   climb) or the GREEN good zone (normal climb); miss and they slip a
+   little. The anchor holds their jump button to 「拉住！」 brace
+   (strain drains slower, climbs stronger) and shuffles along the edge.
+   Strain runs out or the anchor leaves the platform -> both fall. */
+function rescueParams(level,tutorial){
+  const d=Math.min(11,Math.max(0,level-1));
+  return tutorial
+    ?{speed:0.42,goodHalf:0.22,perfHalf:0.085,strain:20}
+    :{speed:0.55+d*0.055,goodHalf:0.20-d*0.0064,perfHalf:0.07-d*0.0027,strain:15};
+}
+function needlePosOf(r){
+  const ph=((r.phase%2)+2)%2;
+  return ph<1?ph:2-ph;
+}
+function startRescue(dangler,anchor){
+  if(G.rescue||G.state!=='play')return false;
+  const tutorial=!save.rescueSeen;
+  const prm=rescueParams(G.level,tutorial);
+  const ax=cx(anchor),ay=feet(anchor)-CHARS[anchor===P1?G.char1:G.char2].h*0.36;
+  const dx=cx(dangler)-ax,dy=cy(dangler)-ay;
+  G.rescue={
+    dangler:dangler===P1?1:2,anchor:anchor===P1?1:2,
+    progress:0,strain:prm.strain,strainMax:prm.strain,
+    speed:prm.speed,goodHalf:prm.goodHalf,perfHalf:prm.perfHalf,
+    phase:0,pressCd:0.45,brace:false,tutorial,
+    theta:Math.atan2(dx,Math.max(30,dy)),thetaVel:clamp(dangler.vx/420,-1.2,1.2),
+    len:clamp(Math.hypot(dx,dy),150,232),startLen:clamp(Math.hypot(dx,dy),150,232),
+    plat:anchor.standing,fbKind:'',fbSeq:0,fbT:0,aiPlan:null,aiDelay:0.7,
+    prevNeedle:0,
+  };
+  dangler.vx=0;dangler.vy=0;dangler.grounded=false;dangler.standing=null;
+  anchor.vx=0;anchor.vy=0;
+  AudioSys.rescueStart();G.shake=Math.max(G.shake,3);
+  say(dangler===P2&&G.mode==='ai'?'救命——我吊住了！':'拉住他！',2.2);
+  return true;
+}
+function endRescue(success){
+  const r=G.rescue;if(!r)return;
+  const dangler=r.dangler===1?P1:P2,anchor=r.anchor===1?P1:P2;
+  if(r.tutorial&&!save.rescueSeen){save.rescueSeen=true;persist()}
+  G.rescue=null;G.rescueCd=1.6;
+  if(success){
+    const plat=r.plat&&r.plat.solidNow?r.plat:anchor.standing;
+    const top=plat?topAt(plat,cx(anchor)):feet(anchor);
+    const side=plat&&(cx(anchor)>(plat.x+plat.w/2))?-1:1;
+    dangler.x=cx(anchor)+side*54-dangler.w/2;
+    if(plat)dangler.x=clamp(dangler.x,plat.x+4,plat.x+plat.w-dangler.w-4);
+    dangler.y=top-dangler.h;dangler.vx=0;dangler.vy=0;
+    dangler.grounded=true;dangler.standing=plat;dangler.face=side<0?1:-1;
+    dangler.squash=0.3;anchor.squash=0.2;
+    AudioSys.rescueDone();confetti(cx(dangler),cy(dangler)-70);
+    sparkle(cx(anchor),cy(anchor)-60);
+    toast('拉上來啦！好配合 🎉');
+    say(G.mode==='ai'?(dangler===P2?'呼——得救了，謝謝你拉住我！':'拉上來啦，你爬得超準！'):'拉上來啦！',2.4);
+  }else{
+    failTogether('fall');
+  }
+}
+function judgeRescuePress(pos){
+  const r=G.rescue;if(!r||r.pressCd>0)return;
+  r.pressCd=0.34;
+  const dangler=r.dangler===1?P1:P2,anchor=r.anchor===1?P1:P2;
+  const d=Math.abs(pos-0.5);
+  const kind=d<=r.perfHalf?'perfect':d<=r.goodHalf?'good':'miss';
+  r.fbKind=kind;r.fbSeq++;r.fbT=0.95;
+  dangler.heaveT=0.38;anchor.heaveT=0.38;
+  if(kind==='miss'){
+    r.progress=Math.max(0,r.progress-0.06);
+    r.strain=Math.max(0,r.strain-1);
+    r.len=Math.min(r.startLen+14,r.len+16);
+    G.shake=Math.max(G.shake,4);AudioSys.slipMiss();
+    puff(cx(dangler),cy(dangler),5);
+    return;
+  }
+  // swinging toward the platform edge helps the climb
+  const plat=r.plat;
+  const towardPlat=plat?Math.sign((plat.x+plat.w/2)-cx(dangler)):0;
+  const swingBonus=(towardPlat!==0&&Math.sign(dangler.vx)===towardPlat&&Math.abs(dangler.vx)>60)?1.15:1;
+  const braceBonus=r.brace?1.25:1;
+  const gain=(kind==='perfect'?0.30:0.20)*braceBonus*swingBonus;
+  r.progress=Math.min(1,r.progress+gain);
+  r.strain=Math.min(r.strainMax,r.strain+(kind==='perfect'?1.5:0.5));
+  AudioSys.heave();
+  if(kind==='perfect'){AudioSys.perfectPull();sparkle(cx(dangler),cy(dangler)-40);
+    sparkle(cx(anchor),cy(anchor)-50)}
+  else AudioSys.goodPull();
+  if(r.progress>=1)endRescue(true);
+}
+function aiRescuePlan(r){
+  const roll=Math.random();
+  let target;
+  if(roll<0.25)target=0.5+(Math.random()*2-1)*r.perfHalf*0.6;               // perfect
+  else if(roll<0.90){const s=Math.random()<0.5?-1:1;                        // good
+    target=0.5+s*(r.perfHalf+(r.goodHalf-r.perfHalf)*(0.25+Math.random()*0.6))}
+  else{const s=Math.random()<0.5?-1:1;                                      // rare miss
+    target=0.5+s*(r.goodHalf+0.05+Math.random()*0.09)}
+  r.aiPlan=clamp(target,0.03,0.97);
+}
+function tryStartRescue(dt){
+  if(G.rescue||G.state!=='play'||G.rescueCd>0)return;
+  for(const p of[P1,P2]){
+    const partner=p===P1?P2:P1;
+    let dangling=false;
+    if(!p.grounded&&partner.grounded&&partner.standing&&p.vy>-170&&
+       cy(p)>cy(partner)+105&&
+       feet(p)>topAt(partner.standing,cx(partner))+55&&
+       dist(cx(p),cy(p),cx(partner),cy(partner))>ROPE*0.88){
+      // only a real pit: no platform waiting just below the dangler
+      const floorBelow=G.platforms.some(pl=>pl.solidNow&&
+        cx(p)>pl.x-14&&cx(p)<pl.x+pl.w+14&&
+        topAt(pl,cx(p))>feet(p)-12&&topAt(pl,cx(p))<feet(p)+150);
+      dangling=!floorBelow;
+    }
+    p.hangSustain=dangling?p.hangSustain+dt:0;
+    if(p.hangSustain>0.22){p.hangSustain=0;startRescue(p,partner);return}
+  }
+}
+function updateRescue(dt,in1,in2){
+  const r=G.rescue;
+  const dangler=r.dangler===1?P1:P2,anchor=r.anchor===1?P1:P2;
+  let inD=r.dangler===1?in1:in2, inA=r.anchor===1?in1:in2;
+  if(G.mode==='ai'){
+    if(r.dangler===2){ // AI dangling: swings + plays the needle
+      const plat=r.plat;
+      const toward=plat?Math.sign((plat.x+plat.w/2)-cx(dangler)):0;
+      inD={left:toward<0,right:toward>0,jumpHeld:false,jumpPressed:false};
+      r.aiDelay-=dt;
+      if(r.aiPlan===null)aiRescuePlan(r);
+      const pos=needlePosOf(r);
+      const crossed=(r.prevNeedle<r.aiPlan&&pos>=r.aiPlan)||
+                    (r.prevNeedle>r.aiPlan&&pos<=r.aiPlan);
+      if(r.aiDelay<=0&&r.pressCd<=0&&crossed){
+        inD.jumpPressed=true;r.aiPlan=null;r.aiDelay=0.25;
+      }
+    }else{ // AI anchor: braces reliably, shuffles to line up
+      const plat=r.plat;
+      let dir=0;
+      if(plat){
+        const want=clamp(cx(dangler),plat.x+26,plat.x+plat.w-26);
+        if(cx(anchor)<want-14)dir=1;else if(cx(anchor)>want+14)dir=-1;
+      }
+      inA={left:dir<0,right:dir>0,jumpHeld:true,jumpPressed:false};
+    }
+  }
+  r.brace=!!inA.jumpHeld;
+  // --- anchor: shuffle along the platform edge, brace to hold ---
+  const plat=r.plat;
+  if(anchor.standing)anchor.standing=plat;
+  if(!plat||!plat.solidNow){endRescue(false);return}
+  anchor.x+=plat.dx;anchor.y+=plat.dy;
+  let adir=0;if(inA.left)adir-=1;if(inA.right)adir+=1;
+  anchor.x=clamp(anchor.x+adir*95*dt,plat.x+4,plat.x+plat.w-anchor.w-4);
+  anchor.y=topAt(plat,cx(anchor))-anchor.h;
+  anchor.vx=adir*95;anchor.vy=0;anchor.grounded=true;anchor.standing=plat;
+  if(adir!==0)anchor.face=adir;
+  else anchor.face=cx(dangler)>=cx(anchor)?1:-1;
+  // --- dangling pendulum ---
+  let sdir=0;if(inD.left)sdir-=1;if(inD.right)sdir+=1;
+  const lenTarget=lerp(r.startLen,62,Math.pow(r.progress,0.85));
+  r.len=lerp(r.len,lenTarget,1-Math.pow(0.001,dt));
+  r.thetaVel+=(-(GRAV/Math.max(60,r.len))*Math.sin(r.theta)+sdir*2.7)*dt;
+  r.thetaVel*=Math.pow(0.45,dt);
+  r.theta=clamp(r.theta+r.thetaVel*dt,-1.15,1.15);
+  const ax=cx(anchor),ay=feet(anchor)-CHARS[r.anchor===1?G.char1:G.char2].h*0.36;
+  const nx=ax+Math.sin(r.theta)*r.len,ny=ay+Math.cos(r.theta)*r.len;
+  dangler.vx=(nx-cx(dangler))/Math.max(dt,0.001);
+  dangler.vy=(ny-cy(dangler))/Math.max(dt,0.001);
+  dangler.x=nx-dangler.w/2;dangler.y=ny-dangler.h/2;
+  dangler.grounded=false;dangler.standing=null;
+  if(sdir!==0)dangler.face=sdir;
+  // --- needle + press judging ---
+  r.prevNeedle=needlePosOf(r);
+  r.phase+=dt*2*r.speed;
+  r.pressCd-=dt;r.fbT=Math.max(0,r.fbT-dt);
+  dangler.heaveT=Math.max(0,dangler.heaveT-dt);
+  anchor.heaveT=Math.max(0,anchor.heaveT-dt);
+  if(inD.jumpPressed){
+    let pos=needlePosOf(r);
+    // online guest dangling: judge by the needle position they saw,
+    // within reason, so latency doesn't steal a perfect
+    if(G.mode==='online'&&r.dangler===2&&typeof inD.np==='number'&&
+       Math.abs(inD.np-pos)<0.30)pos=clamp(inD.np,0,1);
+    judgeRescuePress(pos);
+    if(!G.rescue)return; // rescued!
+  }
+  // --- strain ---
+  r.strain-=dt*(r.brace?0.55:1);
+  if(r.strain<=0){toast('繩子撐不住了——');endRescue(false);return}
+  if(r.strain<4)G.creakT-=dt,G.creakT<=0&&(AudioSys.creak(),G.creakT=0.45);
+  // camera keeps both + the bar in view
+  const mx=(cx(P1)+cx(P2))/2,my=(cy(P1)+cy(P2))/2;
+  const sep=dist(cx(P1),cy(P1),cx(P2),cy(P2));
+  const k=1-Math.pow(0.0015,dt);
+  // frame both characters below the rhythm bar (short landscape especially)
+  G.cam.x=lerp(G.cam.x,mx+30,k);G.cam.y=lerp(G.cam.y,my-(VH<420?92:36),k);
+  G.cam.zoom=lerp(G.cam.zoom,targetZoom(VW,VH,sep)*(VH<420?0.62:0.94),1-Math.pow(0.01,dt));
+  G.shake=Math.max(0,G.shake-dt*26);
+  G.bubble.t-=dt;
+  for(const pad of G.pads)pad.squash=Math.max(0,pad.squash-dt*5);
+  updateParticles(dt);
+  AudioSys.updateMusic(dt,true);
+}
+/* rescue UI (DOM): gold perfect zone, green good zone, needle, strain */
+function myPlayerNum(){
+  if(G.mode==='online')return Net.role==='host'?1:2;
+  return 1;
+}
+function syncRescueUI(){
+  const ui=$('rescueUI'),fb=$('rescueFeedback');
+  const r=G.rescue;
+  // jump-button labels follow roles
+  const btnRole={p1jumpL:1,p1jumpR:G.mode==='online'?myPlayerNum():1,p2jump:2};
+  for(const id of['p1jumpL','p1jumpR','p2jump']){
+    const b=$(id);let label='⬆';
+    if(r&&G.state==='play')label=btnRole[id]===r.dangler?'爬！':'拉住！';
+    if(b.textContent!==label)b.textContent=label;
+    b.classList.toggle('rescueAct',label!=='⬆');
+  }
+  if(!r||G.state!=='play'){ui.classList.add('hidden');fb.style.opacity=0;return}
+  ui.classList.remove('hidden');
+  const good=$('rescueGood'),perf=$('rescuePerfect'),needle=$('rescueNeedle');
+  good.style.left=((0.5-r.goodHalf)*100)+'%';good.style.width=(r.goodHalf*200)+'%';
+  perf.style.left=((0.5-r.perfHalf)*100)+'%';perf.style.width=(r.perfHalf*200)+'%';
+  let pos=needlePosOf(r);
+  if(G.mode==='online'&&Net.role==='guest'&&r._snapAt){
+    // extrapolate the needle between snapshots so it sweeps smoothly
+    const el=(performance.now()-r._snapAt)/1000;
+    const ph=r.phase+el*2*r.speed;
+    pos=needlePosOf({phase:ph});
+    r.needleShown=pos;
+  }
+  needle.style.left=(pos*100)+'%';
+  const strain01=clamp(r.strain/r.strainMax,0,1);
+  const st=$('rescueStrain');
+  st.style.width=(strain01*100)+'%';
+  st.style.background=strain01>0.45?'#4fd08a':strain01>0.22?'#ffb03a':'#ff5a6e';
+  const mine=myPlayerNum();
+  const dCh=CHARS[r.dangler===1?G.char1:G.char2];
+  let prompt;
+  if(G.mode==='2p')prompt=dCh.emoji+' 掉下去的人看準<span class="gold">金色區</span>按「爬！」上面的人按住「拉住！」';
+  else if(mine===r.dangler)prompt='你吊住了！看準<span class="gold">金色區</span>按「爬！」左右盪靠近平台';
+  else prompt='拉住他！按住「拉住！」別放手'+(G.mode==='ai'?'，奶茶自己爬':'，他看準節奏爬上來');
+  if(r.tutorial)prompt+='（第一次慢慢來）';
+  const pr=$('rescuePrompt');
+  if(pr._html!==prompt){pr.innerHTML=prompt;pr._html=prompt}
+  if(r.fbT>0&&r.fbKind){
+    fb.textContent=r.fbKind==='perfect'?'✨ 完美！':r.fbKind==='good'?'好！':'滑下去了…';
+    fb.className=r.fbKind;
+    fb.style.opacity=Math.min(1,r.fbT/0.5);
+    const sc=1+Math.max(0,r.fbT-0.7)*0.9;
+    fb.style.transform='translate(-50%,-50%) scale('+sc.toFixed(3)+')';
+  }else fb.style.opacity=0;
+}
+
 function update(dt){
   G.time+=dt;
   updatePlatforms(dt);
@@ -1216,6 +1523,8 @@ function update(dt){
     if(in2.jumpPressed)Net.guestInput=Object.assign({},in2,{jumpPressed:false});}
   else{in1=humanInput('p1');in2=G.mode==='ai'?aiInput(dt):humanInput('p2')}
   jumpQueued.p1=false;jumpQueued.p2=false;
+  G.rescueCd=Math.max(0,G.rescueCd-dt);
+  if(G.rescue){updateRescue(dt,in1,in2);return}
   const sub=3,sdt=dt/sub;
   for(let i=0;i<sub;i++){
     stepPlayer(P1,in1,sdt,1);
@@ -1223,19 +1532,9 @@ function update(dt){
     stepPlayer(P2,in2,sdt,aiBoost);
     ropeConstraint(sdt);
   }
+  tryStartRescue(dt);
+  if(G.rescue)return;
   checkEvents(dt);
-  // hanging rescue: hint first, then partner hauls you up (no soft-locks)
-  G.hangHintT=(G.hangHintT||0)-dt;
-  for(const p of[P1,P2]){
-    const partner=p===P1?P2:P1;
-    const hanging=!p.grounded&&partner.grounded&&cy(p)>cy(partner)+60&&
-      dist(cx(p),cy(p),cx(partner),cy(partner))>ROPE*0.85;
-    if(hanging){p.rescueT+=dt;
-      if(p===P1&&G.mode==='ai'&&p.rescueT>1.1&&G.hangHintT<=0){
-        say('按住跳，我拉你上來！',2.2);G.hangHintT=6}
-      if(p.rescueT>5){p.vy-=1500*dt;p.vx+=Math.sign(cx(partner)-cx(p))*520*dt}
-    }else p.rescueT=0;
-  }
   // camera: midpoint, zoom out if separated
   const mx=(cx(P1)+cx(P2))/2,my=(cy(P1)+cy(P2))/2;
   const sep=dist(cx(P1),cy(P1),cx(P2),cy(P2));
@@ -1563,21 +1862,22 @@ function drawWorld(t){
 }
 function drawRope(t){
   const ax=cx(P1),ay=feet(P1)-CHARS[G.char1].h*0.36,bx=cx(P2),by=feet(P2)-CHARS[G.char2].h*0.36;
-  const d=dist(ax,ay,bx,by),taut=d>ROPE*0.96;
+  const d=dist(ax,ay,bx,by),taut=d>ROPE*0.96||!!G.rescue;
+  const fray=G.rescue&&G.rescue.strain<G.rescue.strainMax*0.3;
   const slack=clamp(1-d/ROPE,0,1);
   const sag=slack*86+6;
   const mx=(ax+bx)/2,my=(ay+by)/2+sag;
   ctx.lineCap='round';
-  ctx.strokeStyle=taut?'#e8506b':'#a86a3d';ctx.lineWidth=taut?6:7;
+  ctx.strokeStyle=fray?'#ff2438':taut?'#e8506b':'#a86a3d';ctx.lineWidth=taut?6:7;
   ctx.beginPath();ctx.moveTo(ax,ay);
-  if(taut){const jx=(Math.random()-0.5)*3,jy=(Math.random()-0.5)*3;
+  if(taut){const ja=fray?7:3,jx=(Math.random()-0.5)*ja,jy=(Math.random()-0.5)*ja;
     ctx.quadraticCurveTo(mx+jx,my-14+jy,bx,by)}
   else ctx.quadraticCurveTo(mx,my,bx,by);
   ctx.stroke();
   ctx.strokeStyle='rgba(255,255,255,0.55)';ctx.lineWidth=2.2;ctx.setLineDash([5,9]);
   ctx.beginPath();ctx.moveTo(ax,ay);ctx.quadraticCurveTo(mx,taut?my-14:my,bx,by);ctx.stroke();
   ctx.setLineDash([]);
-  if(taut&&G.state==='play'){
+  if(taut&&G.state==='play'&&!G.rescue){
     ctx.fillStyle='#e8506b';ctx.font='900 19px sans-serif';ctx.textAlign='center';
     ctx.fillText('繃！',(ax+bx)/2,(ay+by)/2-26+Math.sin(t*16)*2);
   }
@@ -1623,6 +1923,7 @@ for(const k of CHAR_KEYS){SPRITES[k]={};
 function charPose(p){
   // hysteresis around the apex so the pose doesn't flicker mid-jump
   if(G.state==='falling')return 'fall';
+  if(G.rescue&&(p===P1?1:2)===G.rescue.dangler)return 'fall';
   if(p.grounded)return 'ground';
   if(p.vy<-140)return 'jump';
   if(p.vy>260)return 'fall';
@@ -1662,6 +1963,13 @@ function drawChar(p,t,kind){
   if(pose==='jump')tilt+=clamp(p.vx*0.00035,-0.14,0.14)-0.05*p.face;
   if(pose==='fall')tilt+=clamp(p.vx*0.0003,-0.12,0.12)+Math.sin(t*11+(p===P2?2:0))*0.07;
   if(hanging)tilt+=clamp((cx(partner)-cx(p))*0.0012,-0.3,0.3)+Math.sin(t*7)*0.06;
+  if(G.rescue&&(p===P1?1:2)===G.rescue.anchor){
+    // bracing: lean away from the dangling partner, heave on each pull
+    const away=cx(p)>=cx(partner)?1:-1;
+    tilt+=away*(G.rescue.brace?0.20:0.10)+away*Math.max(0,p.heaveT)*0.55;
+  }
+  if(G.rescue&&(p===P1?1:2)===G.rescue.dangler)
+    tilt+=Math.sin(t*9)*0.05-Math.max(0,p.heaveT)*0.35;
   if(G.state==='falling')tilt+=Math.sin(t*9+(p===P2?1.6:0))*0.32;
   const sq=clamp(p.squash,-0.55,0.55);
   let sx=(1+sq*0.5),sy=(1-sq*0.55)+breathe;
@@ -1799,7 +2107,7 @@ function setTouchLayout(){
   }
 }
 function beginLevel(mode,level,opts){
-  opts=opts||{};
+  opts=opts||{};G.rescue=null;
   G.mode=mode;
   if(opts.char1)G.char1=normChar(opts.char1)||G.char1;
   if(opts.char2)G.char2=normChar(opts.char2)||G.char2;
@@ -1837,7 +2145,7 @@ function beginLevel(mode,level,opts){
   if(G.resuming)text='回來啦！這一關還是上次那條路，'+
     (rs&&rs.checkpointOn?'從檢查點接著跑，':'從起點接著跑，')+
     '星星和掉下去的次數都幫你記著。一個人先到終點就過關喔！';
-  else if(level===1)text=CHARS[G.char1].emoji+CHARS[G.char1].name+'和'+CHARS[G.char2].emoji+CHARS[G.char2].name+'被繩子綁在一起啦！從起點一起跑向終點，一個人先到就過關，繩子會把夥伴也拉過來慶祝。小心——一個掉下去，另一個也會被拖下去喔！';
+  else if(level===1)text=CHARS[G.char1].emoji+CHARS[G.char1].name+'和'+CHARS[G.char2].emoji+CHARS[G.char2].name+'被繩子綁在一起啦！從起點一起跑向終點，一個人先到就過關，繩子會把夥伴也拉過來慶祝。小心——一個掉下去，另一個也會被拖下去喔！掉下去別慌：吊著的人看準節奏按「爬！」，上面的人按住「拉住！」，就能爬上來。';
   else if(G.mechanics.length)text=G.mechanics.map(m=>MECH[m].intro).join(' ');
   else text='這一關換到「'+G.theme.name+'」啦，路也重新長過了，一起跑到終點吧！';
   if(mode==='2p')text+='（玩家1：A／D／W，玩家2：方向鍵）';
@@ -1862,7 +2170,7 @@ function startPlay(fromNet){
 function restartLevel(fromNet){
   AudioSys.unlock();
   if(G.mode==='online'&&Net.role==='guest'&&!fromNet){Net.send({t:'cmd',cmd:'restart'});toast('跟房主說了，馬上重來！');return}
-  const lv=G.level;
+  const lv=G.level;G.rescue=null;
   genLevel(lv);G.resuming=false;updateHUD();show(null);
   G.sessionActive=true;saveSession(true);
   document.body.classList.add('playing');G.state='play';
@@ -1877,6 +2185,7 @@ function togglePause(fromNet){
   if(G.mode==='online'&&Net.role==='host')Net.send({t:'pause',paused:G.state==='pause'});
 }
 function goHome(){
+  G.rescue=null;
   if(G.mode==='online'&&Net.connected){netBackToLobby();return}
   saveSession();G.sessionActive=false;
   G.state='home';document.body.classList.remove('playing');
@@ -1885,6 +2194,7 @@ function goHome(){
 genLevel(1);refreshHome();show('homeScreen');
 }
 function levelClear(winner){
+  G.rescue=null;
   G.state='clear';G.clearWinner=winner||0;AudioSys.clear();G.shake=0;
   // bring the partner to the finish so both celebrate together, rope and all
   if(winner){
@@ -2643,7 +2953,8 @@ function onNetMessage(msg,transport,conn){
     case 'input':
       if(Net.role!=='host')break;
       Net.guestInput={left:!!msg.l,right:!!msg.r,jumpHeld:!!msg.j,
-        jumpPressed:!!msg.jp||Net.guestInput.jumpPressed};
+        jumpPressed:!!msg.jp||Net.guestInput.jumpPressed,
+        np:(typeof msg.np==='number')?msg.np:Net.guestInput.np};
       break;
     case 'snap':if(Net.role==='guest')applySnapshot(msg);break;
   }
@@ -2686,6 +2997,7 @@ function cleanupTransports(){
   clearInterval(Net.helloTimer);clearInterval(Net.pingTimer);
 }
 function leaveRoom(dest){
+  G.rescue=null;
   saveSession();G.sessionActive=false;
   Net.leaving=true;
   try{Net.send({t:'bye'})}catch(e){}
@@ -2699,6 +3011,7 @@ function leaveRoom(dest){
   if(dest==='online'){openOnline()}else{G.state='home';show('homeScreen')}
 }
 function netBackToLobby(fromNet){
+  G.rescue=null;
   if(Net.role==='guest'&&!fromNet){Net.send({t:'cmd',cmd:'lobby'});return}
   if(Net.role==='host'){
     const room=Net.roomId?getRoom(Net.roomId):null;
@@ -2727,6 +3040,12 @@ function sendSnapshot(){
     plates:G.plates.map(pl=>pl.pressed?1:0),
     seesaw:G.platforms.filter(p=>p.type==='seesaw').map(p=>Math.round(p.angle*1000)/1000),
     bubble:G.bubble.t>0?G.bubble.text:'',winner:G.clearWinner||0,
+    rescue:G.rescue?{d:G.rescue.dangler,prog:Math.round(G.rescue.progress*1000)/1000,
+      strain:Math.round(G.rescue.strain*10)/10,strainMax:G.rescue.strainMax,
+      phase:Math.round(G.rescue.phase*1000)/1000,speed:G.rescue.speed,
+      goodHalf:G.rescue.goodHalf,perfHalf:G.rescue.perfHalf,
+      fbKind:G.rescue.fbKind,fbSeq:G.rescue.fbSeq,fbT:Math.round(G.rescue.fbT*100)/100,
+      brace:G.rescue.brace?1:0,tutorial:G.rescue.tutorial?1:0}:null,
     p1:pack(P1),p2:pack(P2)});
 }
 function applySnapshot(snap){
@@ -2750,10 +3069,34 @@ function applySnapshot(snap){
   if(prev){
     if(snap.starsGot>prev.starsGot)AudioSys.star();
     if(snap.state==='falling'&&prev.state!=='falling'){
+      G.rescue=null;
       AudioSys.fall();G.shake=7;say('啊啊啊——一起掉下去啦！',1.4)}
     if(snap.state==='play'&&prev.state==='falling')
       toast('兩個人一起回檢查點，再試一次！');
     if(snap.state==='clear'&&prev.state!=='clear')guestLevelClear(snap);
+  }
+  if(snap.rescue){
+    const sr=snap.rescue;
+    if(!G.rescue||G.rescue.dangler!==sr.d)AudioSys.rescueStart();
+    const prevSeq=G.rescue?G.rescue.fbSeq:0;
+    G.rescue={dangler:sr.d,anchor:sr.d===1?2:1,progress:sr.prog,
+      strain:sr.strain,strainMax:sr.strainMax,phase:sr.phase,speed:sr.speed,
+      goodHalf:sr.goodHalf,perfHalf:sr.perfHalf,fbKind:sr.fbKind,
+      fbSeq:sr.fbSeq,fbT:sr.fbT,brace:!!sr.brace,tutorial:!!sr.tutorial,
+      _snapAt:performance.now(),needleShown:needlePosOf({phase:sr.phase})};
+    if(sr.fbSeq>prevSeq){
+      if(sr.fbKind==='perfect'){AudioSys.heave();AudioSys.perfectPull();
+        sparkle(cx(sr.d===1?P1:P2),cy(sr.d===1?P1:P2)-40)}
+      else if(sr.fbKind==='good'){AudioSys.heave();AudioSys.goodPull()}
+      else if(sr.fbKind==='miss'){AudioSys.slipMiss();G.shake=Math.max(G.shake,4)}
+    }
+  }else if(G.rescue&&snap.state==='play'){
+    // rescue ended on host: success (both grounded) or both-fall follows
+    const wasDangling=G.rescue.dangler;
+    G.rescue=null;
+    if(prev&&prev.rescue){AudioSys.rescueDone();
+      confetti(cx(wasDangling===1?P1:P2),cy(wasDangling===1?P1:P2)-70);
+      toast('拉上來啦！好配合 🎉')}
   }
   if(snap.state==='play'&&G.state==='intro')startPlay(true);
   if(snap.state==='pause'&&G.state==='play'){G.state='pause';show('pauseCard')}
@@ -2790,7 +3133,10 @@ function updateGuest(dt){
   Net.inputTimer-=dt;
   if(key!==Net.lastInputKey||jp||Net.inputTimer<=0){
     Net.lastInputKey=key;Net.inputTimer=0.3;
-    Net.send({t:'input',l:inp.left,r:inp.right,j:inp.jumpHeld,jp});
+    Net.send({t:'input',l:inp.left,r:inp.right,j:inp.jumpHeld,jp,
+      np:(jp&&G.rescue)?Math.round(((G.rescuePressNp!==undefined&&G.rescuePressNp!==null)?G.rescuePressNp:
+        (G.rescue.needleShown!==undefined?G.rescue.needleShown:needlePosOf(G.rescue)))*1000)/1000:undefined});
+    if(jp)G.rescuePressNp=null;
     if(jp&&P2.grounded)AudioSys.jump();
   }
   // interpolate between snapshots (~90ms behind, smooth on real networks)
@@ -2806,7 +3152,7 @@ function updateGuest(dt){
     const mix=(pa,pb)=>pa.map((v,i)=>i<2?lerp(v,pb[i],Math.min(f,1.25)):pb[i]);
     const s1=mix(a.p1,b.p1),s2=mix(a.p2,b.p2);
     const setP=(p,s)=>{p.x=s[0];p.y=s[1];p.vx=s[2];p.vy=s[3];p.face=s[4];
-      p.grounded=!!s[5];p.squash=s[6]};
+      p.grounded=!!s[5];p.squash=s[6];p.heaveT=Math.max(0,(p.heaveT||0)-dt)};
     setP(P1,s1);setP(P2,s2);
     G.time=lerp(a.time,b.time,Math.min(f,1))+(renderAt>b._at?(renderAt-b._at)/1000:0);
   }
@@ -2902,6 +3248,7 @@ function frame(now){
     if(Net.snapTimer<=0){Net.snapTimer=0.04;sendSnapshot()}
   }
   render(t);
+  syncRescueUI();
 }
 requestAnimationFrame(frame);
 if(QS.get('room'))openOnline(QS.get('room').toUpperCase().slice(0,6));
@@ -2914,6 +3261,8 @@ window.__TP={G,Net,Sel,CHARS,CHAR_KEYS,normChar,openSelect,openOnline,startHost,
   P1:()=>P1,P2:()=>P2,beginLevel,startPlay,nextLevel,restartLevel,goHome,
   genLevel,AudioSys,save:()=>save,
   teleport:(who,x,y)=>{const p=who===1?P1:P2;p.x=x;p.y=y;p.vx=0;p.vy=0},
+  rescue:()=>G.rescue,startRescue,judgeRescuePress,needlePos:()=>G.rescue?needlePosOf(G.rescue):null,
+  setNeedlePhase:ph=>{if(G.rescue)G.rescue.phase=ph},
   levelInfo:()=>({level:G.level,theme:G.theme.name,mechanics:G.mechanics.slice(),
     platforms:G.platforms.length,endX:Math.round(G.levelEndX),stars:G.starsTotal,
     state:G.state,falls:G.falls,checkpointOn:G.checkpointOn,
