@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>繩命共同體｜雙人綁繩跑酷</title>
-<!-- tied-parkour v9 rhythm rope rescue: dangling player times the needle (gold perfect zone), partner braces --><style>
+<!-- tied-parkour v10 playful teasing rescue copy: 好好自救啊～快爬～ miss teasing / hit encouragement, rotating lines synced online --><style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#2b2140;
     font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
@@ -112,9 +112,10 @@
     padding:7px 14px 9px;backdrop-filter:blur(4px);box-shadow:0 8px 26px rgba(0,0,0,.35);
     transition:opacity .18s}
   #rescueUI.hidden{opacity:0}
-  #rescuePrompt{text-align:center;color:#fff;font-size:17px;font-weight:900;line-height:1.3;
-    text-shadow:0 1px 4px rgba(0,0,0,.5);white-space:nowrap}
+  #rescuePrompt{text-align:center;color:#fff;font-size:17px;font-weight:900;line-height:1.35;
+    text-shadow:0 1px 4px rgba(0,0,0,.5)}
   #rescuePrompt .gold{color:#ffd94d}
+  #rescuePrompt .tease{color:#ffb3d9}
   #rescueBar{position:relative;height:28px;margin-top:5px;border-radius:999px;overflow:hidden;
     background:linear-gradient(90deg,#8a3b4a,#a8485c 50%,#8a3b4a);
     border:2px solid rgba(255,255,255,.65);box-shadow:inset 0 2px 6px rgba(0,0,0,.45)}
@@ -141,7 +142,7 @@
     #rescuePrompt{font-size:13.5px}
     #rescueBar{height:19px;margin-top:2px}
     #rescueStrainWrap{margin-top:4px;height:6px}
-    #rescueFeedback{font-size:38px;top:40%}
+    #rescueFeedback{font-size:36px;top:45%}
   }
   #levelGrid{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px;max-height:132px;overflow-y:auto;padding:2px}
   .lvBtn{width:48px;height:48px;border-radius:14px;font-size:17px;font-weight:900;color:#5b3a7d;
@@ -394,7 +395,7 @@
 <div class="overlay" id="homeScreen">
   <div class="panel">
     <h1 class="title">🪢 繩命共同體</h1>
-    <p class="subtitle">兩個人被繩子綁在一起跑酷<br>一個掉下去，另一個也會被拖下去！<br>掉下去別慌，夥伴拉你上來——看準節奏按「爬！」</p>
+    <p class="subtitle">兩個人被繩子綁在一起跑酷<br>一個掉下去，另一個也會被拖下去！<br>掉下去別慌，好好自救啊～看準節奏按「爬！」</p>
     <button class="bigBtn btnPurple" id="btnOnline">🌐 跟朋友連線玩</button>
     <p class="ctrlLine">朋友在他家、你在你家，各拿一支手機就能一起跑。開房間把房間碼或連結傳給他就好。</p>
     <button class="bigBtn btnOrange" id="btnAI">🧋 先跟奶茶玩</button>
@@ -1260,6 +1261,21 @@ function checkEvents(dt){
    little. The anchor holds their jump button to 「拉住！」 brace
    (strain drains slower, climbs stronger) and shuffles along the edge.
    Strain runs out or the anchor leaves the platform -> both fall. */
+/* playful teasing rescue copy: gentle, rotates, never same line twice */
+const RESCUE_LINES={
+  miss:['看來你喜歡被吊著～','哎呀，又滑下去了','吊著看風景啊？','差一點點啦～'],
+  miss2:['還在吊著欸，認真爬啦～','繩子：你認真的嗎','風景看夠了沒～','手滑第二次了喔'],
+  miss3:['這是吊著玩上癮了嗎😂','再滑下去要收門票了','夥伴的手在抖了啦～','好啦好啦，下一按金色！'],
+  good:['快快上來呀～','對對對，就這樣爬！','快到了快到了！','有在爬有在爬～'],
+  perfect:['✨完美！這手速可以啊','✨完美！爬繩高手！','✨完美！金色被你抓到了','✨完美！帥喔這一下'],
+  success:['爬上來啦！自救成功 🎉','自救成功！吊著玩夠了齁 🎉','上來啦！這繩爬得漂亮 🎉'],
+};
+const rescueLineLast={};
+function pickRescueLine(cat){
+  const arr=RESCUE_LINES[cat];let i;
+  do{i=Math.floor(Math.random()*arr.length)}while(arr.length>1&&i===rescueLineLast[cat]);
+  rescueLineLast[cat]=i;return arr[i];
+}
 function rescueParams(level,tutorial){
   const d=Math.min(11,Math.max(0,level-1));
   return tutorial
@@ -1283,13 +1299,13 @@ function startRescue(dangler,anchor){
     phase:0,pressCd:0.45,brace:false,tutorial,
     theta:Math.atan2(dx,Math.max(30,dy)),thetaVel:clamp(dangler.vx/420,-1.2,1.2),
     len:clamp(Math.hypot(dx,dy),150,232),startLen:clamp(Math.hypot(dx,dy),150,232),
-    plat:anchor.standing,fbKind:'',fbSeq:0,fbT:0,aiPlan:null,aiDelay:0.7,
+    plat:anchor.standing,fbKind:'',fbSeq:0,fbT:0,fbLine:'',missStreak:0,age:0,aiPlan:null,aiDelay:0.7,
     prevNeedle:0,
   };
   dangler.vx=0;dangler.vy=0;dangler.grounded=false;dangler.standing=null;
   anchor.vx=0;anchor.vy=0;
   AudioSys.rescueStart();G.shake=Math.max(G.shake,3);
-  say(dangler===P2&&G.mode==='ai'?'救命——我吊住了！':'拉住他！',2.2);
+  say(dangler===P2&&G.mode==='ai'?'救命——我吊住了！':'好好自救啊～快爬～',2.2);
   return true;
 }
 function endRescue(success){
@@ -1308,7 +1324,8 @@ function endRescue(success){
     dangler.squash=0.3;anchor.squash=0.2;
     AudioSys.rescueDone();confetti(cx(dangler),cy(dangler)-70);
     sparkle(cx(anchor),cy(anchor)-60);
-    toast('拉上來啦！好配合 🎉');
+    G.rescueDoneLine=pickRescueLine('success');G.rescueDoneSeq=(G.rescueDoneSeq||0)+1;
+    toast(G.rescueDoneLine);
     say(G.mode==='ai'?(dangler===P2?'呼——得救了，謝謝你拉住我！':'拉上來啦，你爬得超準！'):'拉上來啦！',2.4);
   }else{
     failTogether('fall');
@@ -1320,7 +1337,10 @@ function judgeRescuePress(pos){
   const dangler=r.dangler===1?P1:P2,anchor=r.anchor===1?P1:P2;
   const d=Math.abs(pos-0.5);
   const kind=d<=r.perfHalf?'perfect':d<=r.goodHalf?'good':'miss';
-  r.fbKind=kind;r.fbSeq++;r.fbT=0.95;
+  r.fbKind=kind;r.fbSeq++;r.fbT=1.1;
+  if(kind==='miss'){r.missStreak=(r.missStreak||0)+1;
+    r.fbLine=pickRescueLine(r.missStreak>=3?'miss3':r.missStreak===2?'miss2':'miss')}
+  else{r.missStreak=0;r.fbLine=pickRescueLine(kind)}
   dangler.heaveT=0.38;anchor.heaveT=0.38;
   if(kind==='miss'){
     r.progress=Math.max(0,r.progress-0.06);
@@ -1374,7 +1394,7 @@ function tryStartRescue(dt){
   }
 }
 function updateRescue(dt,in1,in2){
-  const r=G.rescue;
+  const r=G.rescue;r.age=(r.age||0)+dt;
   const dangler=r.dangler===1?P1:P2,anchor=r.anchor===1?P1:P2;
   let inD=r.dangler===1?in1:in2, inA=r.anchor===1?in1:in2;
   if(G.mode==='ai'){
@@ -1495,15 +1515,18 @@ function syncRescueUI(){
   const mine=myPlayerNum();
   const dCh=CHARS[r.dangler===1?G.char1:G.char2];
   let prompt;
-  if(G.mode==='2p')prompt=dCh.emoji+' 掉下去的人看準<span class="gold">金色區</span>按「爬！」上面的人按住「拉住！」';
-  else if(mine===r.dangler)prompt='你吊住了！看準<span class="gold">金色區</span>按「爬！」左右盪靠近平台';
-  else prompt='拉住他！按住「拉住！」別放手'+(G.mode==='ai'?'，奶茶自己爬':'，他看準節奏爬上來');
+  if(G.mode==='2p')prompt='<span class="tease">好好自救啊～快爬～</span>'+dCh.emoji+'看準<span class="gold">金色區</span>按「爬！」，上面的人按住「拉住！」';
+  else if(mine===r.dangler)prompt='<span class="tease">好好自救啊～快爬～</span>看準<span class="gold">金色區</span>按「爬！」，左右盪靠近平台';
+  else if(!r.brace&&(r.age||0)>1.4)prompt='<span class="tease">拉住啊，他在自救欸！</span>按住「拉住！」別放手';
+  else prompt='拉住他！看'+(G.mode==='ai'?'奶茶':'他')+'<span class="tease">好好自救～</span>按住「拉住！」別放手';
   if(r.tutorial)prompt+='（第一次慢慢來）';
   const pr=$('rescuePrompt');
   if(pr._html!==prompt){pr.innerHTML=prompt;pr._html=prompt}
   if(r.fbT>0&&r.fbKind){
-    fb.textContent=r.fbKind==='perfect'?'✨ 完美！':r.fbKind==='good'?'好！':'滑下去了…';
+    fb.textContent=r.fbLine||(r.fbKind==='perfect'?'✨ 完美！':r.fbKind==='good'?'快快上來呀～':'看來你喜歡被吊著～');
     fb.className=r.fbKind;
+    const base=VH<380?36:52,len=Math.max(4,fb.textContent.length);
+    fb.style.fontSize=Math.min(base,Math.floor(VW*0.94/(len*1.02)))+'px';
     fb.style.opacity=Math.min(1,r.fbT/0.5);
     const sc=1+Math.max(0,r.fbT-0.7)*0.9;
     fb.style.transform='translate(-50%,-50%) scale('+sc.toFixed(3)+')';
@@ -3045,7 +3068,9 @@ function sendSnapshot(){
       phase:Math.round(G.rescue.phase*1000)/1000,speed:G.rescue.speed,
       goodHalf:G.rescue.goodHalf,perfHalf:G.rescue.perfHalf,
       fbKind:G.rescue.fbKind,fbSeq:G.rescue.fbSeq,fbT:Math.round(G.rescue.fbT*100)/100,
+      fbLine:G.rescue.fbLine||'',age:Math.round((G.rescue.age||0)*10)/10,
       brace:G.rescue.brace?1:0,tutorial:G.rescue.tutorial?1:0}:null,
+    rd:G.rescueDoneSeq?[G.rescueDoneSeq,G.rescueDoneLine]:null,
     p1:pack(P1),p2:pack(P2)});
 }
 function applySnapshot(snap){
@@ -3082,7 +3107,8 @@ function applySnapshot(snap){
     G.rescue={dangler:sr.d,anchor:sr.d===1?2:1,progress:sr.prog,
       strain:sr.strain,strainMax:sr.strainMax,phase:sr.phase,speed:sr.speed,
       goodHalf:sr.goodHalf,perfHalf:sr.perfHalf,fbKind:sr.fbKind,
-      fbSeq:sr.fbSeq,fbT:sr.fbT,brace:!!sr.brace,tutorial:!!sr.tutorial,
+      fbSeq:sr.fbSeq,fbT:sr.fbT,fbLine:sr.fbLine||'',age:sr.age||0,
+      brace:!!sr.brace,tutorial:!!sr.tutorial,
       _snapAt:performance.now(),needleShown:needlePosOf({phase:sr.phase})};
     if(sr.fbSeq>prevSeq){
       if(sr.fbKind==='perfect'){AudioSys.heave();AudioSys.perfectPull();
@@ -3096,7 +3122,7 @@ function applySnapshot(snap){
     G.rescue=null;
     if(prev&&prev.rescue){AudioSys.rescueDone();
       confetti(cx(wasDangling===1?P1:P2),cy(wasDangling===1?P1:P2)-70);
-      toast('拉上來啦！好配合 🎉')}
+      toast(snap.rd?snap.rd[1]:'爬上來啦！自救成功 🎉')}
   }
   if(snap.state==='play'&&G.state==='intro')startPlay(true);
   if(snap.state==='pause'&&G.state==='play'){G.state='pause';show('pauseCard')}
