@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>繩命共同體｜雙人綁繩跑酷</title>
-<!-- tied-parkour v15 all new level variety: slingshot/balance/ice/portals/key/dark/mushroom + tower/slide/bird specials + weather + hidden stars --><style>
+<!-- tied-parkour v16 richer levels: multi-mechanic segments + combos + strong gusting wind + swing/bubble/box/notes/magnet/gravity/fountain/size/cloud/windmill --><style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#2b2140;
     font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
@@ -702,7 +702,7 @@ function writeSession(o){
 function myCharNow(){
   return G.mode==='online'?(Net.role==='guest'?G.char2:G.char1):G.char1;
 }
-const GEN_VER=2; // v15 level generation; older resume saves restart the level
+const GEN_VER=3; // v16 level generation; older resume saves restart the level
 function snapshotSession(){
   return {v:1,gen:GEN_VER,mode:G.mode,level:G.level,seed:G.levelSeedSalt,
     keyGot:!!(G.key&&G.key.got),
@@ -745,10 +745,31 @@ const AudioSys={
   ctx:null,master:null,muted:!!save.muted,musicTimer:0,step:0,themeIdx:0,playing:false,
   unlock(){ if(this.ctx){if(this.ctx.state==='suspended')this.ctx.resume();return}
     const AC=window.AudioContext||window.webkitAudioContext; if(!AC)return;
-    this.ctx=new AC(); this.master=this.ctx.createGain();
-    this.master.gain.value=this.muted?0:0.95; this.master.connect(this.ctx.destination);
+    this.ctx=new AC();
+    /* v16 audio polish: gentle compressor glue + a touch of generated
+       reverb so SFX/BGM sit in a pleasant space, no clipping when many
+       sounds overlap. Analyser exposed for level checks. */
+    this.comp=this.ctx.createDynamicsCompressor();
+    this.comp.threshold.value=-20;this.comp.knee.value=24;
+    this.comp.ratio.value=8;this.comp.attack.value=0.004;
+    this.comp.release.value=0.24;
+    this.analyser=this.ctx.createAnalyser();this.analyser.fftSize=2048;
+    this.comp.connect(this.analyser);this.analyser.connect(this.ctx.destination);
+    this.master=this.ctx.createGain();
+    this.master.gain.value=this.muted?0:0.74; this.master.connect(this.comp);
+    // synthesized impulse reverb (soft exponential noise decay)
+    const irLen=Math.floor(this.ctx.sampleRate*1.7);
+    const ir=this.ctx.createBuffer(2,irLen,this.ctx.sampleRate);
+    for(let c=0;c<2;c++){const d=ir.getChannelData(c);let lp=0;
+      for(let i=0;i<irLen;i++){const w=Math.random()*2-1;
+        lp=(lp+0.24*w)/1.24;d[i]=lp*Math.pow(1-i/irLen,2.4)*1.9}}
+    this.verb=this.ctx.createConvolver();this.verb.buffer=ir;
+    this.verbGain=this.ctx.createGain();this.verbGain.gain.value=0.11;
+    this.verb.connect(this.verbGain);this.verbGain.connect(this.comp);
     this.musicBus=this.ctx.createGain();this.musicBus.gain.value=0.9;
     this.musicBus.connect(this.master);
+    const musicVerb=this.ctx.createGain();musicVerb.gain.value=0.5;
+    this.musicBus.connect(musicVerb);musicVerb.connect(this.verb);
     // ambience bed: looped filtered noise (wind / rain), gain per theme
     const len=this.ctx.sampleRate*2,buf=this.ctx.createBuffer(1,len,this.ctx.sampleRate);
     const ch=buf.getChannelData(0);let last=0;
@@ -774,14 +795,29 @@ const AudioSys={
       else if(!this.muted)this.ctx.resume();
     });
   },
-  setMuted(m){this.muted=m;save.muted=m;persist();if(this.master)this.master.gain.value=m?0:0.95},
+  setMuted(m){this.muted=m;save.muted=m;persist();if(this.master)this.master.gain.value=m?0:0.74},
+  vary(f,amt){return f*(1+(Math.random()*2-1)*(amt||0.03))},
+  peakLevel(){ if(!this.analyser)return 0;
+    const buf=new Float32Array(this.analyser.fftSize);
+    this.analyser.getFloatTimeDomainData(buf);
+    let peak=0;for(const v of buf)peak=Math.max(peak,Math.abs(v));
+    return peak},
   tone(f0,f1,dur,type,vol,when=0,dest){ if(!this.ctx||this.muted)return;
     const t=this.ctx.currentTime+when,o=this.ctx.createOscillator(),g=this.ctx.createGain();
-    o.type=type||'sine';o.frequency.setValueAtTime(f0,t);
+    // soften harsh waveforms: square/saw become triangle-ish via lowpass
+    o.type=(type==='square'||type==='sawtooth')?'triangle':(type||'sine');
+    o.frequency.setValueAtTime(f0,t);
     if(f1&&f1!==f0)o.frequency.exponentialRampToValueAtTime(Math.max(30,f1),t+dur);
-    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol||0.25,t+0.012);
-    g.gain.exponentialRampToValueAtTime(0.001,t+dur);
-    o.connect(g);g.connect(dest||this.master);o.start(t);o.stop(t+dur+0.05);
+    const atk=Math.min(0.03,dur*0.22);
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(vol||0.25,t+atk);
+    g.gain.setTargetAtTime(0,t+atk,Math.max(0.02,dur*0.32));
+    const lp=this.ctx.createBiquadFilter();lp.type='lowpass';
+    lp.frequency.value=(type==='square'||type==='sawtooth')?2600:7200;lp.Q.value=0.4;
+    o.connect(lp);lp.connect(g);g.connect(dest||this.master);
+    if(this.verb&&!dest){const send=this.ctx.createGain();
+      send.gain.value=0.35;g.connect(send);send.connect(this.verb)}
+    o.start(t);o.stop(t+dur+0.35);
   },
   noise(dur,vol,freq,when=0,dest){ if(!this.ctx||this.muted)return;
     const t=this.ctx.currentTime+when,len=Math.max(1,this.ctx.sampleRate*dur|0);
@@ -789,28 +825,40 @@ const AudioSys={
     for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
     const src=this.ctx.createBufferSource();src.buffer=buf;
     const f=this.ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=freq||800;
-    const g=this.ctx.createGain();g.gain.value=vol||0.2;
-    src.connect(f);f.connect(g);g.connect(dest||this.master);src.start(t);
+    const g=this.ctx.createGain();
+    g.gain.setValueAtTime(0,t);
+    g.gain.linearRampToValueAtTime(vol||0.2,t+Math.min(0.025,dur*0.2));
+    g.gain.setTargetAtTime(0,t+dur*0.45,Math.max(0.015,dur*0.22));
+    src.connect(f);f.connect(g);g.connect(dest||this.master);
+    if(this.verb&&!dest){const send=this.ctx.createGain();
+      send.gain.value=0.22;g.connect(send);send.connect(this.verb)}
+    src.start(t);
   },
-  jump(){this.tone(380,760,0.16,'square',0.10)},
-  land(){this.noise(0.09,0.16,500);this.tone(140,80,0.09,'sine',0.14)},
+  jump(){const f=this.vary(392,0.035);this.tone(f,f*1.9,0.17,'triangle',0.11);this.tone(f*2,f*3.4,0.10,'sine',0.035)},
+  land(){this.noise(0.09,0.11,460);this.tone(this.vary(147,0.05),88,0.10,'sine',0.11)},
   boing(){this.tone(180,720,0.28,'sine',0.34);this.tone(90,360,0.28,'triangle',0.2)},
   ropeBoing(s){const f=150+190*s;this.tone(f,f*2.6,0.30,'sine',0.20+0.13*s);this.tone(f/2,f*1.3,0.30,'triangle',0.10+0.06*s)},
-  star(){this.tone(1180,1180,0.1,'sine',0.22);this.tone(1560,1560,0.16,'sine',0.22,0.07)},
-  checkpoint(){[660,880,990].forEach((f,i)=>this.tone(f,f,0.16,'triangle',0.24,i*0.09))},
-  creak(){this.tone(120+Math.random()*60,80,0.14,'sawtooth',0.045)},
-  fall(){this.tone(900,180,0.75,'sine',0.3);this.tone(1350,260,0.75,'triangle',0.16,0.06)},
-  hurt(){this.tone(300,120,0.22,'square',0.18);this.noise(0.15,0.2,900)},
+  starCombo:0,starComboT:0,
+  star(){const now=performance.now();
+    this.starCombo=(now-this.starComboT<1600)?Math.min(7,this.starCombo+1):0;
+    this.starComboT=now;
+    const sc=[1047,1175,1319,1568,1760,2093,2349,2637];
+    const f=sc[this.starCombo];
+    this.tone(f,f,0.16,'sine',0.20);this.tone(f*1.5,f*1.5,0.20,'triangle',0.12,0.055)},
+  checkpoint(){[659,880,1175].forEach((f,i)=>this.tone(f,f,0.24,'triangle',0.20,i*0.10))},
+  creak(){this.tone(130+Math.random()*55,86,0.16,'triangle',0.035)},
+  fall(){this.tone(880,196,0.78,'sine',0.24);this.tone(1319,294,0.78,'triangle',0.12,0.06)},
+  hurt(){this.tone(294,147,0.24,'triangle',0.16);this.noise(0.14,0.12,760)},
   gate(){this.tone(220,440,0.35,'triangle',0.24);this.noise(0.3,0.1,600)},
-  plate(){this.tone(520,520,0.09,'square',0.14)},
-  clear(){[523,659,784,1047,784,1047].forEach((f,i)=>this.tone(f,f,0.24,'triangle',0.26,i*0.13))},
+  plate(){this.tone(523,523,0.14,'triangle',0.15);this.tone(784,784,0.12,'sine',0.08,0.04)},
+  clear(){[523,659,784,1047,1319,1568].forEach((f,i)=>this.tone(f,f,0.34,'triangle',0.23,i*0.13))},
   click(){this.tone(700,900,0.07,'sine',0.16)},
-  rescueStart(){this.tone(660,660,0.12,'square',0.16);this.tone(880,880,0.16,'square',0.16,0.11)},
+  rescueStart(){this.tone(659,659,0.16,'triangle',0.17);this.tone(880,880,0.22,'triangle',0.17,0.12)},
   heave(){this.tone(190,95,0.20,'triangle',0.30);this.noise(0.14,0.12,700)},
   perfectPull(){[880,1175,1568,2093].forEach((f,i)=>this.tone(f,f,0.20,'sine',0.26,i*0.06));
     this.noise(0.18,0.05,7000)},
   goodPull(){this.tone(660,660,0.13,'triangle',0.24);this.tone(880,880,0.17,'triangle',0.24,0.08)},
-  slipMiss(){this.tone(330,130,0.26,'sawtooth',0.16);this.noise(0.20,0.14,900)},
+  slipMiss(){this.tone(330,165,0.28,'triangle',0.14);this.noise(0.18,0.09,780)},
   rescueDone(){[523,659,784,1047].forEach((f,i)=>this.tone(f,f,0.22,'triangle',0.27,i*0.10))},
   portal(){this.tone(320,1480,0.34,'sine',0.26);this.tone(160,740,0.34,'triangle',0.16,0.03);
     this.noise(0.3,0.06,5200)},
@@ -818,13 +866,37 @@ const AudioSys={
   doorOpen(){this.tone(392,784,0.4,'triangle',0.26);this.noise(0.35,0.08,700);
     [784,988,1175].forEach((f,i)=>this.tone(f,f,0.2,'sine',0.2,0.18+i*0.08))},
   shroom(){this.tone(140,980,0.42,'sine',0.36);this.tone(70,490,0.42,'triangle',0.2)},
-  slingCharge(c){this.tone(220+c*520,260+c*620,0.09,'square',0.07)},
-  slingLaunch(){this.noise(0.4,0.16,2400);this.tone(300,1500,0.42,'sawtooth',0.10)},
-  birdScreech(){this.tone(1900,1250,0.28,'sawtooth',0.10);this.tone(2100,1400,0.22,'square',0.05,0.16)},
-  meteorWarn(){this.tone(1568,1568,0.12,'square',0.12);this.tone(1568,1568,0.12,'square',0.12,0.18)},
+  slingCharge(c){this.tone(220+c*520,262+c*620,0.10,'triangle',0.06)},
+  slingLaunch(){this.noise(0.4,0.12,2100);this.tone(294,1319,0.44,'triangle',0.10)},
+  birdScreech(){this.tone(1760,1175,0.30,'triangle',0.085);this.tone(1976,1319,0.24,'sine',0.045,0.17)},
+  meteorWarn(){this.tone(1568,1568,0.16,'triangle',0.11);this.tone(1568,1568,0.16,'triangle',0.11,0.19)},
   meteorHit(){this.noise(0.45,0.3,420);this.tone(110,45,0.45,'sine',0.34)},
   quake(){this.noise(0.8,0.20,180);this.tone(58,40,0.8,'sine',0.26)},
   iceSlide(){this.noise(0.22,0.05,6800)},
+  bubbleIn(){this.tone(520,980,0.22,'sine',0.2);this.noise(0.15,0.05,3000)},
+  bubblePop(){this.noise(0.10,0.13,1500);this.tone(this.vary(880,0.06),392,0.16,'sine',0.15)},
+  fountainSnd(){this.noise(0.3,0.10,2400)},
+  noteTone(i){const sc=[523,587,659,784,880,1047,1175,1319];
+    const f=sc[Math.min(i,sc.length-1)];this.tone(f,f,0.34,'triangle',0.27);
+    this.tone(f*2,f*2,0.2,'sine',0.10)},
+  magnetSnd(){this.tone(196,330,0.28,'sine',0.09);this.tone(392,659,0.22,'triangle',0.05,0.04)},
+  gravFlip(){this.noise(0.45,0.10,1600);this.tone(294,1175,0.44,'sine',0.13);this.tone(1175,294,0.44,'triangle',0.09,0.06)},
+  sizeUp(){this.tone(262,880,0.38,'sine',0.22);this.tone(523,1319,0.3,'triangle',0.10,0.05)},
+  sizeDown(){this.tone(880,330,0.36,'sine',0.20);this.tone(1319,494,0.28,'triangle',0.09,0.04)},
+  cloudPuff(){this.noise(0.25,0.09,700)},
+  boxPush(){this.noise(0.18,0.065,280)} ,
+  smash(){this.noise(0.35,0.3,500);this.tone(140,60,0.35,'sine',0.3)},
+  swingGrab(){this.tone(659,988,0.16,'triangle',0.17);this.creak()},
+  swingRelease(){this.noise(0.3,0.12,2000);this.tone(500,1200,0.3,'sine',0.14)},
+  windBoost:0,
+  setWindAudio(strength){ // gust whoosh on the ambience bed
+    if(!this.ctx||!this.ambGain)return;
+    const t=this.ctx.currentTime,m=this.themeMusic[this.themeIdx%7];
+    const base=m.amb?(m.ambGain||0.01):0;
+    this.ambGain.gain.setTargetAtTime(Math.max(base,strength*0.05),t,0.45);
+    this.ambFilter.type='lowpass';
+    this.ambFilter.frequency.setTargetAtTime(420+strength*980,t,0.45);
+  },
   /* per-theme BGM （跟著主題切換）: each theme has its own melody,
      bass line, tempo, timbre and ambience bed. All WebAudio, no files.
      mel degrees index into scale; >=10 means +1 octave. */
@@ -866,8 +938,16 @@ const AudioSys={
   },
   updateMusic(dt,active,calm){ if(!this.ctx)return;
     const m=this.themeMusic[this.themeIdx%7];
-    if(this.ambTheme!==this.themeIdx){ // theme switch: clean crossfade
-      this.ambTheme=this.themeIdx;this.step=0;this.musicTimer=0;this.setAmbience(m)}
+    if(this.ambTheme!==this.themeIdx){ // theme switch: smooth crossfade dip
+      const first=this.ambTheme===undefined;
+      this.ambTheme=this.themeIdx;this.step=0;this.musicTimer=first?0:0.22;
+      this.setAmbience(m);
+      if(!first&&this.musicBus){
+        const t=this.ctx.currentTime;
+        this.musicBus.gain.cancelScheduledValues(t);
+        this.musicBus.gain.setTargetAtTime(0.12,t,0.09);
+        this.musicBus.gain.setTargetAtTime(calm?0.58:0.95,t+0.28,0.35);
+      }}
     // duck under rescue / clear card / menu; BGM stays under SFX
     const rescue=typeof G!=='undefined'&&!!G.rescue;
     const target=this.muted?0:rescue?0.5:(typeof G!=='undefined'&&G.state==='clear')?0.32:calm?0.58:0.95;
@@ -875,7 +955,8 @@ const AudioSys={
       (target-this.musicBus.gain.value)*Math.min(1,dt*2.6);
     if(this.muted||!active)return;
     this.musicTimer-=dt; if(this.musicTimer>0)return;
-    this.musicTimer=m.step;
+    // gusts push the tempo up ~15%: 快走快走的感覺
+    this.musicTimer=m.step*(1-0.15*(this.windBoost||0));
     const sc=m.scale,deg=n=>sc[n%sc.length]+12*Math.floor(n/sc.length);
     const n=m.mel[this.step%32];
     if(n>=0){const f=m.root*Math.pow(2,deg(n)/12)*2;
@@ -910,7 +991,7 @@ const MECH={
  moving:{label:'會動的平台',intro:'這一關有會自己移動的平台，看準時機再跳上去，站穩了再跳下一步！'},
  bounce:{label:'彈簧跳跳',intro:'踩到紅色彈簧就會咻——飛高高！用它飛到上面那層吧。'},
  vanish:{label:'消失平台',intro:'有些平台會一閃一閃然後消失，別在上面站太久，抓準它出現的時候快快通過！'},
- wind:{label:'大風吹',intro:'這一關風很大，會把你們吹來吹去。順著風跳比較遠，逆風的時候要抓好時機喔。'},
+ wind:{label:'大風吹',intro:'💨 這一關風超大，還會一陣一陣的！聽到「風要來了」先站穩，順風時快走快走跑超快，逆風大陣風時站著不動比較不會被吹走，等風小一點再衝。'},
  conveyor:{label:'輸送帶',intro:'地上有輸送帶，會把你們往旁邊送。站上去之前先看箭頭往哪邊跑！'},
  hammer:{label:'旋轉大鎚',intro:'小心那支轉來轉去的大鎚，被打到會飛出去。等它轉過去再衝！'},
  spikes:{label:'尖刺荊棘',intro:'地上有尖尖的荊棘，碰到就要回檢查點。用跳的跨過去吧！'},
@@ -923,6 +1004,16 @@ const MECH={
  key:{label:'鑰匙門',intro:'🔑 這一關終點門鎖住了，要先去拿鑰匙！鑰匙在旁邊的高處，誰拿都可以，掉下去鑰匙也不會不見。'},
  dark:{label:'黑暗關',intro:'🌑 這一關好暗，只有你們身上有光。靠近一點、慢慢走，看清楚腳下再跳。'},
  mushroom:{label:'彈跳菇',intro:'🍄 大蘑菇！踩下去會彈超級高，繩子還會把夥伴一起拽上天，上面有星星喔。'},
+ swing:{label:'盪鞦韆',intro:'🪝 上面有吊環！跳起來抓住它，左右按盪起來，盪到最高點按跳放手，就會飛過大坑。兩個人一人一個吊環喔。'},
+ bubble:{label:'泡泡漂浮',intro:'🫧 走進大泡泡裡就會被包住慢慢往上飄，左右控制方向，夥伴在下面用繩子拉著你。按跳可以自己戳破泡泡，碰到尖刺也會破喔。'},
+ box:{label:'合力推箱子',intro:'📦 大箱子一個人推不動，要兩個人站在同一邊一起往同方向推才會動。把箱子推到高台邊，踩著它爬上去！箱子掉進坑裡會自己回來。'},
+ notes:{label:'音符門',intro:'🎵 終點門要音樂才開！把路上的音符都收集起來，每顆都有聲音，集滿門就開啦。'},
+ magnet:{label:'磁鐵天花板',intro:'🧲 上面那段是磁鐵天花板，跳上去就會被吸住倒著走！走出磁鐵範圍就會掉下來，記得看好落點。'},
+ gravity:{label:'重力開關',intro:'🔄 踩到開關，重力就會翻過來，兩個人一起倒著走天花板！再踩下一個開關就翻回來。看畫面上面的箭頭就知道現在哪邊是下面。'},
+ fountain:{label:'噴泉水柱',intro:'⛲ 站進噴泉水柱裡，水會把你沖上高台，繩子再把夥伴拉上去。很好玩，試試看！'},
+ size:{label:'變大變小',intro:'🍄✨ 紅色大蘑菇吃了會變大，可以撞碎裂開的石頭；藍色小蘑菇吃了會變小，可以鑽進小洞拿星星。效果一下子就沒了，兩個人各吃各的。'},
+ cloud:{label:'雲朵平台',intro:'☁️ 雲朵站上去會慢慢下沉然後散掉，過幾秒又會長回來。不要在雲上發呆，跳跳跳快過去！'},
+ windmill:{label:'風車葉片',intro:'🎡 大風車慢慢轉，跳上葉片站好，它會載你上去，到最高點跳到平台上。不要怕，葉片很寬很好站。'},
 };
 const SPECIAL={
  tower:{label:'🏔️ 垂直爬塔',intro:'🏔️ 特殊關：爬塔！這次不往右跑，改往上爬到塔頂。掉下去會被繩子吊住彈彈，慢慢爬就好。'},
@@ -933,7 +1024,28 @@ const WEATHER={
  rain:{label:'🌧️ 下雨',intro:'🌧️ 今天下雨，地板有點滑，小心腳步。'},
  quake:{label:'🌍 地震',intro:'🌍 偶爾會地震，平台晃的時候站穩一點。'},
  meteor:{label:'☄️ 流星',intro:'☄️ 天上會掉流星，地上出現影子警告就快躲開，被砸到會飛出去喔。'},
+ wind:{label:'💨 起風了',intro:'💨 今天起風了，會一陣一陣吹。順風快走快走，逆風大陣風時站穩等一下再走。'},
 };
+const MECH_ICON={moving:'🛗',bounce:'🔴',vanish:'👻',wind:'💨',conveyor:'➡️',hammer:'🔨',
+ spikes:'🌵',seesaw:'⚖️',plates:'🔘',sling:'🛝',balance:'⚖️',ice:'🧊',portal:'🌀',
+ key:'🔑',dark:'🌑',mushroom:'🍄',swing:'🪝',bubble:'🫧',box:'📦',notes:'🎵',
+ magnet:'🧲',gravity:'🔄',fountain:'⛲',size:'🍄✨',cloud:'☁️',windmill:'🎡'};
+/* unlock level per mechanic (v16: several per level, drawn from this pool) */
+const MECH_UNLOCK={moving:2,mushroom:3,bounce:4,sling:6,swing:6,wind:7,portal:8,
+ bubble:8,conveyor:9,fountain:9,key:11,cloud:11,hammer:12,box:12,balance:13,
+ spikes:14,notes:14,plates:16,windmill:16,ice:17,size:17,dark:18,vanish:19,
+ magnet:20,gravity:22};
+function unlockedPool(level){
+  return Object.keys(MECH_UNLOCK).filter(m=>m!=='dark'&&MECH_UNLOCK[m]<=level);
+}
+/* combo segments (v16): [main, extra] interacting in one segment.
+   Extra is applied generically over the segment (see applyComboExtra). */
+const COMBOS=[['mushroom','portal'],['ice','conveyor'],['sling','spikes'],
+ ['balance','wind'],['key','portal'],['mushroom','dark'],['moving','hammer'],
+ ['conveyor','hammer'],['ice','wind'],['vanish','mushroom'],['bounce','portal'],
+ ['wind','spikes'],['portal','mushroom'],['conveyor','ice'],
+ ['swing','wind'],['cloud','wind'],['fountain','portal'],['notes','mushroom'],
+ ['box','ice'],['bubble','portal'],['windmill','wind'],['size','spikes']];
 function specialOf(level){return level%5===0?['tower','slide','bird'][(level/5-1)%3]:null}
 const MECH_SEQ=[null,'moving','mushroom','bounce',null,'sling','wind','portal','conveyor',null,'key','hammer','balance','spikes',null,'plates','ice','dark','vanish'];
 const MECH_POOL=Object.keys(MECH);
@@ -945,6 +1057,11 @@ const G={
   platforms:[],pads:[],spikes:[],hammers:[],winds:[],stars:[],plates:[],gate:null,
   shrooms:[],portals:[],slings:[],key:null,special:null,weather:null,dark:false,
   bird:null,meteors:[],weatherT:0,quakeT:0,quakeOn:0,meteorT:0,birdScreechT:0,
+  props:[],swings:[],bubbleZone:null,boxes:[],notes:[],notesDoor:false,
+  magnets:[],gravSwitches:[],gravDir:1,fountains:[],sizeShrooms:[],blocks:[],
+  windmills:[],windmillTips:[],
+  windState:{phase:'calm',t:2.6,dir:1,strength:0.22,scale:1,seq:0},
+  windPrompt:{text:'',t:0,kind:''},windParts:[],
   startSign:{x:14,y:320},genOpts:null,autoPlay:false,
   checkpoint:{x:120,y:300},checkpointOn:false,goal:null,startPlat:null,
   falls:0,starsGot:0,starsTotal:0,time:0,fallTimer:0,shake:0,clearTimer:0,
@@ -955,7 +1072,7 @@ const G={
 };
 function makePlayer(kind,x,y){return{kind,x,y,w:36,h:42,vx:0,vy:0,face:1,grounded:false,standing:null,
   coyote:0,jumpBuf:0,jumpHeld:false,jumpCut:false,squash:0,blink:Math.random()*3,stun:0,hurtCd:0,
-  hangT:0,hangCd:0,rescueT:0,hangSustain:0,heaveT:0,ai:{stuckT:0,lastX:x,waitT:0,jumpHoldT:0,hesitate:0,anchorT:0}}}
+  hangT:0,hangCd:0,rescueT:0,hangSustain:0,heaveT:0,sizeMul:1,sizeT:0,bubble:false,bubbleCd:0,swing:null,swingCd:0,ai:{stuckT:0,lastX:x,waitT:0,jumpHoldT:0,hesitate:0,anchorT:0}}}
 let P1=makePlayer('candy',90,258),P2=makePlayer('cookie',160,258);
 const cx=p=>p.x+p.w/2, cy=p=>p.y+p.h/2, feet=p=>p.y+p.h;
 
@@ -969,30 +1086,81 @@ function genLevel(level){
   const opts=G.genOpts||{};
   G.level=level;G.themeIdx=(level-1)%THEMES.length;G.theme=THEMES[G.themeIdx];
   AudioSys.themeIdx=G.themeIdx;
-  G.special=opts.special!==undefined?opts.special:specialOf(level);
-  /* mechanics: introduced one at a time, mixed later */
-  let mechs=[];
+  G.special=opts.special!==undefined?opts.special:(opts.mech?null:specialOf(level));
+  /* v16 mechanics: several DIFFERENT mechanics per level, one per
+     segment. Density: L1 clean, L2-3 two, L4+ three, later levels
+     sometimes a combo segment (two interacting). A mechanic's first
+     unlock level always includes it, gently, with intro explanation. */
+  let mechs=[],combo=null;
+  const pool=unlockedPool(level);
+  const pickFrom=(arr,n,exclude)=>{
+    const c=arr.filter(m=>!(exclude||[]).includes(m)),out=[];
+    while(out.length<n&&c.length)out.push(c.splice(RI(0,c.length-1),1)[0]);
+    return out;
+  };
+  const newMechs=Object.keys(MECH_UNLOCK).filter(m=>MECH_UNLOCK[m]===level&&m!=='dark');
+  const newMech=newMechs[0]||null;
   if(opts.mech)mechs=[opts.mech];
-  else if(G.special==='bird'&&level>=15)mechs=[['moving','bounce','vanish','conveyor'][RI(0,3)]];
-  else if(!G.special){
-    if(level<=MECH_SEQ.length){const m=MECH_SEQ[level-1];if(m)mechs=[m]}
-    else{const pool=MECH_POOL.slice();
-      for(let i=0;i<3;i++)mechs.push(pool.splice(RI(0,pool.length-1),1)[0])}
+  else if(G.special==='tower')mechs=['mushroom','portal','ice','moving'];
+  else if(G.special==='slide')mechs=['mushroom','portal','ice'];
+  else if(G.special==='bird'){
+    const birdPool=pool.filter(m=>!['sling','plates','key','balance','box',
+      'gravity','magnet','size','wind'].includes(m));
+    mechs=pickFrom(birdPool,2);
   }
-  /* dark levels can happen on any theme (night version) */
-  G.mechanics=mechs;
-  /* weather event (seeded); gentle first levels stay clear */
+  else if(level===1)mechs=[];
+  else{
+    const want=level<=3?2:3;
+    mechs=pickFrom(pool,Math.min(want,pool.length));
+    // repeat-fill early levels (tiny pool) with a known mechanic
+    while(mechs.length<want&&pool.length)mechs.push(pool[RI(0,pool.length-1)]);
+    for(const nm of newMechs)if(!mechs.includes(nm)){
+      const idx=mechs.findIndex(m=>!newMechs.includes(m));
+      if(idx>=0)mechs[idx]=nm;else mechs.push(nm);}
+    // combo segment from L12 (both parts unlocked, main already in level
+    // or swapped in so the intro list stays truthful)
+    if(level>=12&&rng()<0.42){
+      const okCombos=COMBOS.filter(([a,b])=>
+        MECH_UNLOCK[a]<=level&&(b==='dark'?level>=18:MECH_UNLOCK[b]<=level));
+      if(okCombos.length){
+        combo=okCombos[RI(0,okCombos.length-1)].slice();
+        if(!mechs.includes(combo[0]))mechs[mechs.length-1]=combo[0];
+      }
+    }
+  }
+  G.combo=combo;
+  G.newMechs=newMechs.filter(m=>mechs.includes(m));
+  G.newMech=G.newMechs[0]||null;
+  /* weather event (seeded); gentle first levels stay clear.
+     v16: wind weather variant (milder, global) joins the rotation. */
   if(opts.weather!==undefined)G.weather=opts.weather;
   else if(level<=2)G.weather=null;
-  else{const wr=rng();G.weather=wr<0.46?null:wr<0.64?'rain':wr<0.82?'quake':'meteor'}
+  else{const wr=rng();
+    G.weather=wr<0.40?null:wr<0.55?'rain':wr<0.70?'quake':wr<0.85?'meteor'
+      :(level>=5?'wind':'rain')}
   if(G.special==='slide'&&G.weather&&G.weather!=='rain')G.weather=null;
   if(G.special==='tower'&&G.weather==='meteor')G.weather='quake';
+  if(G.weather==='wind'&&mechs.includes('wind'))G.weather='rain'; // already windy
+  /* dark: dedicated unlock level, combo, or night-theme variant */
   G.dark=opts.dark!==undefined?!!opts.dark:
-    (mechs.includes('dark')||
-     ((G.theme.deco==='night'||G.theme.deco==='space')&&level>=8&&rng()<0.4));
+    (level===18||(combo&&combo[1]==='dark')||
+     ((G.theme.deco==='night'||G.theme.deco==='space')&&level>=8&&rng()<0.35));
+  G.mechanics=mechs.slice();
+  if(G.dark&&level>=18&&!G.mechanics.includes('dark'))G.mechanics.push('dark');
+  /* wind: one coherent direction per level; gust cycle state.
+     Mechanic wind = full strength in its zones; weather wind = milder
+     but everywhere. */
+  G.windDir=rng()<0.66?1:-1;
+  G.windState={phase:'calm',t:R(2.2,3.4),dir:G.windDir,strength:0.22,
+    scale:mechs.includes('wind')?1:(G.weather==='wind'?0.55:0),seq:0};
+  G.windPrompt={text:'',t:0,kind:''};G.windParts=[];
   G.platforms=[];G.pads=[];G.spikes=[];G.hammers=[];G.winds=[];G.stars=[];
-  G.plates=[];G.gate=null;G.shrooms=[];G.portals=[];G.slings=[];G.key=null;
-  G.keyDoor=mechs.includes('key');
+  G.plates=[];G.gate=null;G.shrooms=[];G.portals=[];G.slings=[];G.key=null;G.props=[];
+  G.swings=[];G.bubbleZone=null;G.boxes=[];G.notes=[];G.notesDoor=false;
+  G.magnets=[];G.gravSwitches=[];G.gravDir=1;G.fountains=[];G.sizeShrooms=[];
+  G.blocks=[];G.windmills=[];G.windmillTips=[];
+  for(const p of[P1,P2]){p.bubble=false;p.swing=null;p.sizeMul=1;p.sizeT=0;p.h=42;p.w=36}
+  G.keyDoor=mechs.includes('key');G.notesDoor=mechs.includes('notes');
   G.bird=G.special==='bird'?{x:-460,y:220,flap:0}:null;
   G.meteors=[];G.extraCheckpoints=[];G.weatherT=0;G.quakeT=R(6,10);G.quakeOn=0;G.meteorT=R(3.5,5.5);
   G.birdScreechT=2;
@@ -1011,19 +1179,30 @@ function genLevel(level){
   if(G.special==='tower'){
     const start=addPlat(-60,320,460,'start');G.startPlat=start;
     G.checkpoint={x:120,y:320};G.startSign={x:14,y:320};
-    let px=120,py=320;
+    let px=120,py=320;const floors={};
     for(let i=1;i<=11;i++){
       const ny=320-i*108;
       const cxp=200+((i%2)?82:-82)+R(-14,14);
       const w=i===6?350:330;
-      const p=addPlat(cxp-w/2,ny,w,i===6?'checkpoint':snowIce());
+      // v16 sprinkle: ice floor, moving floor among the climb
+      const type=i===6?'checkpoint':i===3?'ice':i===9?'moving':snowIce();
+      const p=addPlat(cxp-w/2,ny,w,type,
+        type==='moving'?{axis:'x',range:42,period:3.1,phase:rng()*6}:null);
+      floors[i]=p;
       if(i===6)G.checkpointFlag={x:cxp-40,y:ny,plat:p};
       if(i===4||i===8)(G.extraCheckpoints=G.extraCheckpoints||[])
         .push({x:cxp-40,y:ny,plat:p,on:false});
       if(i%3===0)addStars(cxp-46,ny-86,3);
-      if(i===4)G.shrooms.push({x:cxp+70,y:ny,squash:0});
+      if(i===4||i===8)G.shrooms.push({x:cxp+70,y:ny,squash:0});
+      if(i===2)G.pads.push({x:cxp+62,y:ny,w:58,squash:0});
       px=cxp;py=ny;
     }
+    // portal shortcut: floor 5 -> floor 7 (optional, climbing still works)
+    {const a=floors[5],b=floors[7];
+     const pa={x:a.x+a.w-58,y:a.baseY,id:0,tx:b.x+62,ty:b.baseY,col:'#b07fe8'};
+     const pb={x:b.x+62,y:b.baseY,id:1,tx:pa.x,ty:a.baseY,col:'#4fd8e8'};
+     G.portals.push(pa,pb);
+     G.props.push({x:a.x+44,y:a.baseY,icon:'🌀',label:'捷徑'});}
     const gy=320-12*108;
     const goal=addPlat(-10,gy,420,'goal');
     G.goal={x:200,y:gy,plat:goal,zoneL:90,zoneR:330};
@@ -1035,7 +1214,7 @@ function genLevel(level){
   if(G.special==='slide'){
     const start=addPlat(-40,300,420,'start');G.startPlat=start;
     G.checkpoint={x:110,y:300};G.startSign={x:14,y:300};
-    let curX=380,curY=300;
+    let curX=380,curY=300;const slidePlats={};
     for(let i=0;i<9;i++){
       const ny=curY+92;
       if(i===4){
@@ -1045,11 +1224,20 @@ function genLevel(level){
         curX=p.x+p.w;curY=ny;continue;
       }
       const p=addPlat(curX-40,ny,560,'slide');
+      slidePlats[i]=p;
+      if(i===5)p.ice=true; // v16: icy stretch of the slide
       if(i===1||i===6)G.spikes.push({x:p.x+300,y:ny,w:76});
       if(i===3)G.shrooms.push({x:p.x+330,y:ny,squash:0});
       addStars(p.x+120,ny-92,3);
       if(i===2)addStars(p.x+180,ny-215,5,true);
       curX=p.x+p.w-40;curY=ny;
+    }
+    // portal shortcut down the slope (optional)
+    if(slidePlats[2]&&slidePlats[5]){
+      const a=slidePlats[2],b=slidePlats[5];
+      const pa={x:a.x+430,y:a.baseY,id:0,tx:b.x+90,ty:b.baseY,col:'#b07fe8'};
+      const pb={x:b.x+90,y:b.baseY,id:1,tx:pa.x,ty:a.baseY,col:'#4fd8e8'};
+      G.portals.push(pa,pb);
     }
     const gy=curY+70;
     const goal=addPlat(curX,gy,420,'goal');
@@ -1064,12 +1252,75 @@ function genLevel(level){
   const start=addPlat(-40,320,400,'start');G.startPlat=start;
   G.checkpoint={x:96,y:320};G.startSign={x:14,y:320};
   let curX=360,curY=320;
-  const segs=5+Math.min(5,Math.round(level*0.45));
+  const segs=6+Math.min(5,Math.round(level*0.45));
   const cpSeg=Math.floor(segs/2);
   let platesUsed=false,keyUsed=false,slingUsed=false,portalUsed=false;
+  /* v16: spread this level's mechanics over distinct segments.
+     New mechanic first (gentle intro), plates later, combo extra
+     rides on its main mechanic's segment. */
+  const segMech={},segExtra={};
+  {
+    const ordered=mechs.slice();
+    for(const nm of (G.newMechs||[]).slice().reverse())
+      if(ordered.includes(nm)){
+        ordered.splice(ordered.indexOf(nm),1);ordered.unshift(nm);}
+    if(ordered.includes('plates')&&ordered.length>1){
+      ordered.splice(ordered.indexOf('plates'),1);ordered.push('plates');}
+    const n=ordered.length;
+    for(let k=0;k<n;k++){
+      let pos=Math.round((k+1)*segs/(n+1));
+      if(pos===cpSeg)pos++;
+      while(pos<segs&&(segMech[pos]||pos===cpSeg))pos++;
+      if(pos>=segs){pos=segs-1;while(pos>0&&(segMech[pos]||pos===cpSeg))pos--}
+      segMech[pos]=ordered[k];
+      if(combo&&ordered[k]===combo[0])segExtra[pos]=combo[1];
+    }
+  }
+  const applyComboExtra=(extra,plats,segX0,segX1)=>{
+    if(!extra||!plats.length)return;
+    const widest=plats.filter(q=>['normal','ice','conveyor','slide'].includes(q.type))
+      .sort((a,b)=>b.w-a.w)[0];
+    const minY=Math.min(...plats.map(q=>q.baseY));
+    if(extra==='wind'){
+      G.winds.push({x:segX0,y:minY-200,w:Math.max(200,segX1-segX0),h:250,
+        dir:G.windDir,force:G.windDir*(G.windDir>0?1250:900)});
+      if(!G.mechanics.includes('wind'))G.mechanics.push('wind');
+      G.windState.scale=Math.max(G.windState.scale,0.85);
+    }else if(extra==='spikes'&&widest&&widest.w>270){
+      G.spikes.push({x:widest.x+widest.w-70,y:widest.baseY,w:52});
+    }else if(extra==='ice'){
+      let any=false;
+      for(const q of plats)if(['normal','conveyor','slide'].includes(q.type)){q.ice=true;any=true}
+      if(!any&&widest)widest.type='ice';
+    }else if(extra==='conveyor'&&widest&&widest.type!=='conveyor'){
+      widest.type='conveyor';widest.belt=(rng()<0.7?1:-1)*R(95,130);
+    }else if(extra==='hammer'){
+      const mx=(segX0+segX1)/2;
+      const under=plats.find(q=>mx>q.x&&mx<q.x+q.w)||plats[plats.length-1];
+      G.hammers.push({x:mx,y:under.baseY-138,len:118,period:R(2.6,3.2),
+        phase:rng()*6,dir:rng()<0.5?1:-1});
+    }else if(extra==='mushroom'&&widest){
+      G.shrooms.push({x:widest.x+widest.w*0.62,y:widest.baseY,squash:0});
+    }else if(extra==='portal'){
+      const a=plats[0],b=plats[plats.length-1];
+      const ax=a===b?a.x+58:a.x+a.w-56, bx=b===a?b.x+b.w-62:b.x+64;
+      const pa={x:ax,y:a.baseY,id:G.portals.length,tx:bx,ty:b.baseY,col:'#b07fe8'};
+      const pb={x:bx,y:b.baseY,id:G.portals.length+1,tx:ax,ty:a.baseY,col:'#4fd8e8'};
+      G.portals.push(pa,pb);
+    }else if(extra==='moving'&&widest&&widest.type==='normal'){
+      widest.type='moving';widest.axis='y';widest.range=34;
+      widest.period=R(2.8,3.4);widest.phase=rng()*6;
+    }else if(extra==='bounce'&&widest){
+      G.pads.push({x:widest.x+widest.w-86,y:widest.baseY,w:58,squash:0});
+    }else if(extra==='vanish'&&widest&&widest.type==='normal'){
+      widest.type='vanish';widest.period=3.4;widest.phase=rng()*3;
+      widest.solidNow=true;widest.alpha=1;
+    }else if(extra==='dark'){G.dark=true}
+  };
   for(let i=0;i<segs;i++){
-    let mech=null;
-    if(mechs.length&&i!==cpSeg&&i%2===1)mech=mechs[(i>>1)%mechs.length];
+    let mech=segMech[i]||null;
+    const extra=segExtra[i]||null;
+    const segX0=curX,platIdx0=G.platforms.length,starIdx0=G.stars.length;
     if(mech==='plates'&&(platesUsed||i<2))mech='moving';
     if(mech==='key'&&keyUsed)mech=null;
     if(mech==='sling'&&slingUsed)mech=null;
@@ -1145,9 +1396,10 @@ function genLevel(level){
       if(rng()<0.5)addStars(p.x+20,ny-70,3);
       curX=p.x+p.w;curY=ny;
     }else if(mech==='wind'){
-      const w=320,p=addPlat(curX+gap,ny,w,snowIce());
-      const dir=rng()<0.6?1:-1;
-      G.winds.push({x:curX+10,y:Math.min(curY,ny)-190,w:gap+w-10,h:230,dir,force:dir*(dir>0?620:460)});
+      const w=340,p=addPlat(curX+gap,ny,w,snowIce());
+      const dir=G.windDir;
+      G.winds.push({x:curX+10,y:Math.min(curY,ny)-200,w:gap+w-10,h:250,dir,
+        force:dir*(dir>0?1250:900)}); // v16 peak gust force (~2x v15)
       addStars(p.x+60,ny-80,3);
       curX=p.x+p.w;curY=ny;
     }else if(mech==='conveyor'){
@@ -1169,12 +1421,96 @@ function genLevel(level){
       const p=addPlat(curX+gap,ny,w,'seesaw',{balance:mech==='balance'});
       if(rng()<0.5)addStars(p.x+80,ny-88,3);
       curX=p.x+p.w;curY=ny;
+    }else if(mech==='swing'){
+      const p=addPlat(curX+gap,ny,300,snowIce());
+      const land=addPlat(p.x+p.w+295,clamp(ny-8,110,440),300,snowIce());
+      for(const off of[118,192])
+        G.swings.push({ax:p.x+p.w+off,ay:ny-238,len:192});
+      addStars(p.x+p.w+70,ny-150,5,true);
+      curX=land.x+land.w;curY=land.y;
+    }else if(mech==='bubble'){
+      const p=addPlat(curX+gap,ny,310,snowIce());
+      const hy=clamp(ny-252,40,430);
+      const hp=addPlat(p.x+p.w+105,hy,310,snowIce());
+      G.bubbleZone={x:p.x+p.w-72,y:ny-58,topY:hy-46};
+      addStars(p.x+p.w-30,hy+30,3);
+      curX=hp.x+hp.w;curY=hy;
+    }else if(mech==='box'){
+      const p=addPlat(curX+gap,ny,540,snowIce());
+      const hy=clamp(ny-218,40,430);
+      const hp=addPlat(p.x+p.w+36,hy,290,snowIce());
+      G.boxes.push({x:p.x+150,y:ny-64,w:64,h:64,vx:0,vy:0,
+        homeX:p.x+150,homeY:ny-64,grounded:true,pushSndT:0});
+      addStars(hp.x+60,hy-76,3);
+      curX=hp.x+hp.w;curY=hy;
+    }else if(mech==='notes'){
+      const p=addPlat(curX+gap,ny,440,snowIce());
+      [[92,74],[220,128],[348,74]].forEach(([ox,oy])=>
+        G.notes.push({x:p.x+ox,y:ny-oy,got:false,ph:rng()*6}));
+      curX=p.x+p.w;curY=ny;
+    }else if(mech==='magnet'){
+      const left=addPlat(curX+gap,ny,215,snowIce());
+      const right=addPlat(left.x+215+188,ny,250,snowIce());
+      const ceil=addPlat(left.x+66,ny-218,408,'magnetCeil');
+      G.magnets.push({x:ceil.x,y:ceil.y+26,w:ceil.w,ceil});
+      addStars(left.x+250,ny-96,3);
+      curX=right.x+right.w;curY=ny;
+    }else if(mech==='gravity'){
+      const p=addPlat(curX+gap,ny,580,snowIce());
+      const ceil=addPlat(p.x+58,ny-228,452,'gravCeil');
+      G.gravSwitches.push({x:p.x+112,y:ny,ceil:false,cd:0});
+      G.gravSwitches.push({x:p.x+438,y:ceil.y+26,ceil:true,cd:0});
+      G.spikes.push({x:p.x+238,y:ny,w:152});
+      addStars(p.x+240,ny-160,3);
+      curX=p.x+p.w;curY=ny;
+    }else if(mech==='fountain'){
+      const p=addPlat(curX+gap,ny,310,snowIce());
+      const hy=clamp(ny-258,40,430);
+      const hp=addPlat(p.x+p.w+88,hy,310,snowIce());
+      G.fountains.push({x:p.x+p.w-72,y:ny,topY:hy-30,sndT:0});
+      addStars(p.x+p.w-20,hy+36,3);
+      curX=hp.x+hp.w;curY=hy;
+    }else if(mech==='size'){
+      const p=addPlat(curX+gap,ny,660,snowIce());
+      G.sizeShrooms.push({x:p.x+82,y:ny,big:true,squash:0});
+      G.blocks.push({x:p.x+232,y:ny-232,w:46,h:232,cracked:true,broken:false});
+      G.sizeShrooms.push({x:p.x+398,y:ny,big:false,squash:0});
+      // low tunnel: only small players fit (gap 40px)
+      G.blocks.push({x:p.x+452,y:ny-176,w:208,h:136,cracked:false,broken:false});
+      addStars(p.x+492,ny-24,3,true);
+      curX=p.x+p.w;curY=ny;
+    }else if(mech==='cloud'){
+      const p=addPlat(curX+gap,ny,225,snowIce());
+      let cxp=p.x+p.w+86;
+      [0,-34,0].forEach(dy=>{
+        addPlat(cxp,clamp(ny+dy,90,440),132,'cloud',{cloudT:0,cloudState:'solid'});
+        cxp+=172;});
+      const land=addPlat(cxp+6,ny,270,snowIce());
+      addStars(p.x+p.w+90,ny-92,3);
+      curX=land.x+land.w;curY=ny;
+    }else if(mech==='windmill'){
+      const p=addPlat(curX+gap,ny,285,snowIce());
+      const hy=clamp(ny-238,40,430);
+      const land=addPlat(p.x+p.w+345,hy,300,snowIce());
+      G.windmills.push({x:p.x+p.w+172,y:ny-192,len:150,period:8.5,phase:rng()*6});
+      addStars(p.x+p.w+110,ny-300,3);
+      curX=land.x+land.w;curY=hy;
     }else if(mech==='plates'){
       platesUsed=true;
       const w=440,p=addPlat(curX+gap*0.7,ny,w,'plates');
       G.plates=[{x:p.x+95,y:ny,pressed:false,by:null},{x:p.x+265,y:ny,pressed:false,by:null}];
       G.gate={x:p.x+392,y:ny,w:28,h:250,open:0,latched:false};
       curX=p.x+p.w;curY=ny;
+    }
+    /* v16 segment dressing: combo extra, mechanic sign, star trail */
+    const segPlats=G.platforms.slice(platIdx0);
+    if(extra)applyComboExtra(extra,segPlats,segX0,curX);
+    if(mech&&segPlats.length){
+      const fp=segPlats[0];
+      G.props.push({x:fp.x+34,y:fp.baseY,icon:MECH_ICON[mech]||'⭐',
+        label:MECH[mech].label});
+      if(G.stars.length===starIdx0)
+        addStars((segX0+curX)/2-46,Math.min(...segPlats.map(q=>q.baseY))-88,3);
     }
   }
   if(G.keyDoor&&!G.key){ // key segment never landed: put it before checkpoint
@@ -1195,7 +1531,9 @@ function genLevel(level){
   respawn(true);
 }
 function respawn(snapCam){
-  G.rescue=null;
+  G.rescue=null;G.gravDir=1;
+  for(const p of[P1,P2]){p.bubble=false;p.swing=null;
+    if(p.sizeMul!==1)setPlayerSize(p,1)}
   const cp=G.checkpoint;
   if(G.bird){G.bird.x=cp.x-580;G.bird.y=cp.y-110}
   G.meteors.length=0;
@@ -1263,6 +1601,7 @@ function groundAhead(x,yFeet,dir){
   const px=x+dir*54;
   return G.platforms.some(p=>p.solidNow&&px>p.x-6&&px<p.x+p.w+6&&topAt(p,px)>yFeet-14&&topAt(p,px)<yFeet+110);
 }
+function p_sizeDiff(p,want){return p.sizeMul-want}
 function aiInput(dt,me,partner){
   me=me||P2;partner=partner||P1;
   const ai=me.ai;
@@ -1293,6 +1632,88 @@ function aiInput(dt,me,partner){
       }
     }
   }
+  /* v16 new mechanics AI */
+  if(me.swing){ // pump right, release at forward peak
+    const sw=me.swing;
+    return{left:sw.thetaVel<0&&sw.theta<-0.5,right:!(sw.thetaVel<0&&sw.theta<-0.5),
+      jumpHeld:false,jumpPressed:sw.theta>0.5&&(sw.thetaVel>0.25||sw.theta>0.78)};
+  }
+  if(me.bubble){ // steer right toward the high platform
+    return{left:false,right:true,jumpHeld:false,jumpPressed:false};
+  }
+  // swing rings ahead: run and jump to grab
+  if(targetX===null)for(const sw of G.swings){
+    if(sw.ax>cx(me)-30&&sw.ax-cx(me)<430&&cy(partner)<sw.ay+sw.len+260){
+      targetX=sw.ax;
+      if(me.grounded&&sw.ax-cx(me)<215&&sw.ax-cx(me)>40){
+        out.jumpPressed=true;ai.jumpHoldT=0.3}
+      break;
+    }
+  }
+  // bubble zone: walk in if partner isn't floating already / is past
+  if(targetX===null&&G.bubbleZone&&!partner.bubble&&
+     G.bubbleZone.x>cx(me)-40&&G.bubbleZone.x-cx(me)<430&&
+     Math.abs(feet(me)-(G.bubbleZone.y+58))<90)
+    targetX=G.bubbleZone.x;
+  if(targetX===null&&partner.bubble)targetX=cx(partner)+40;
+  // fountain: stand in the jet
+  if(targetX===null)for(const f of G.fountains){
+    if(f.x>cx(me)-70&&f.x-cx(me)<700&&Math.abs(feet(me)-f.y)<110&&
+       !(G.notesDoor&&notesGotCount()<G.notes.length&&
+         G.notes.some(n=>!n.got&&n.x<f.x-120))){
+      targetX=f.x;
+      if(Math.abs(cx(me)-f.x)<20&&feet(me)>f.topY+120)standStill=true;
+      break;
+    }
+  }
+  // crate: both push from the left; wait at the crate for partner
+  if(targetX===null)for(const b of G.boxes){
+    if(b.x>cx(me)-90&&b.x-cx(me)<520&&Math.abs(feet(me)-(b.y+b.h))<110){
+      const platUnder=G.platforms.find(pl=>b.x+b.w>pl.x&&b.x<pl.x+pl.w&&
+        Math.abs(pl.baseY-(b.y+b.h))<30);
+      const atEdge=platUnder&&b.x+b.w>platUnder.x+platUnder.w-96;
+      if(atEdge){targetX=b.x+b.w/2; // crate in place: climb on it
+        if(me.standing===b){out.right=true;out.jumpPressed=true;
+          ai.jumpHoldT=0.32;return out}}
+      else{targetX=b.x-30;
+        if(cx(me)>b.x-64&&cx(me)<b.x+10)targetX=b.x+120} // keep pushing right
+      break;
+    }
+  }
+  // notes: collect the nearest ungot note ahead
+  if(targetX===null&&G.notesDoor){
+    const n=G.notes.filter(n=>!n.got)
+      .sort((a,b)=>Math.abs(a.x-cx(me))-Math.abs(b.x-cx(me)))[0];
+    if(n&&(Math.abs(n.x-cx(me))<560||cx(me)>G.goal.zoneL-700))targetX=n.x;
+  }
+  // size mushrooms: eat big before cracked block, small before tunnel
+  if(targetX===null)for(const sh of G.sizeShrooms){
+    const want=sh.big?1.55:0.62;
+    if(sh.x>cx(me)-170&&sh.x-cx(me)<380&&Math.abs(p_sizeDiff(me,want))>0.05&&
+       Math.abs(feet(me)-sh.y)<90){targetX=sh.x;break}
+  }
+  // windmill: jump onto a low tip, ride up, jump off at top
+  if(me.standing&&me.standing.type==='windmillTip'){
+    const tip=me.standing;
+    const wm=G.windmills[0];
+    if(wm&&tip.baseY<wm.y-wm.len*0.72){
+      out.right=true;out.jumpPressed=true;ai.jumpHoldT=0.3;return out;
+    }
+    return{left:false,right:false,jumpHeld:false,jumpPressed:false};
+  }
+  if(targetX===null&&G.windmills.length){
+    const wm=G.windmills[0];
+    if(wm.x>cx(me)-60&&wm.x-cx(me)<460&&me.grounded){
+      const lowTip=(G.windmillTips||[]).filter(t2=>t2.baseY>wm.y+wm.len*0.55)
+        .sort((a,b)=>Math.abs(a.x-cx(me))-Math.abs(b.x-cx(me)))[0];
+      if(lowTip){targetX=lowTip.x+38;
+        if(Math.abs(cx(me)-(lowTip.x+38))<120){out.jumpPressed=true;ai.jumpHoldT=0.3}}
+      else targetX=wm.x-190; // wait for a blade to come down
+    }
+  }
+  // clouds: keep hopping right, don't dawdle
+  if(me.standing&&me.standing.type==='cloud')
+    targetX=Math.max(targetX||0,cx(me)+240);
   // key: go get it if I'm the closer one (or partner is past it)
   if(targetX===null&&G.key&&!G.key.got&&cx(me)<G.key.x+300&&
      Math.abs(cx(me)-G.key.x)<=Math.abs(cx(partner)-G.key.x)+120)
@@ -1362,7 +1783,7 @@ function aiInput(dt,me,partner){
     if(cx(me)<targetX-14)dir=1;else if(cx(me)>targetX+14)dir=-1;
   }
   // on ice, brake early so we don't slide past the target / edge
-  if(me.grounded&&me.standing&&me.standing.type==='ice'&&targetX!==null&&
+  if(me.grounded&&me.standing&&(me.standing.type==='ice'||me.standing.ice)&&targetX!==null&&
      Math.abs(cx(me)-targetX)<86&&Math.abs(me.vx)>125)
     dir=me.vx>0?-1:1;
   // wait for a vanishing platform to come back
@@ -1375,9 +1796,21 @@ function aiInput(dt,me,partner){
       if(Math.abs(head.x-cx(me))<105&&head.y>feet(me)-95&&ai.waitT<-1.7){dir=0;if(ai.waitT<-2.6)ai.waitT=0.9}
     }
   }
+  // v16 wind sense: don't jump into a headwind gust over a gap —
+  // brace and wait for the calm window (bird chase overrides).
+  // Tailwind gust: run with it, 快走快走.
+  {
+    const wnd=windAt(me);
+    if(wnd&&me.grounded&&dir>0&&G.special!=='bird'){
+      const gapAhead=!groundAhead(cx(me),feet(me),1);
+      if(wnd.dir<0&&wnd.phase==='gust'&&(gapAhead||wnd.strength>0.72))dir=0;
+      else if(wnd.dir<0&&wnd.phase==='warn'&&gapAhead&&
+              Math.abs(cx(me)-targetX)>300)dir=0;
+    }
+  }
   out.left=dir<0;out.right=dir>0;
-  // jumping
-  if(me.grounded&&dir!==0&&ai.hesitate<=0){
+  // jumping (not while ceiling-walking flipped: just walk to switch)
+  if(me.grounded&&dir!==0&&ai.hesitate<=0&&(me.grav||1)>0){
     const aheadGap=!groundAhead(cx(me),feet(me),dir);
     const stepUp=G.platforms.some(p=>p.solidNow&&
       ((dir>0&&p.x>cx(me)+8&&p.x<cx(me)+86)||(dir<0&&p.x+p.w<cx(me)-8&&p.x+p.w>cx(me)-86))&&
@@ -1389,27 +1822,71 @@ function aiInput(dt,me,partner){
       targetX!==null&&(targetX-cx(me))*dir>110;
     const keyAbove=G.key&&!G.key.got&&Math.abs(cx(me)-G.key.x)<120&&
       G.key.y<feet(me)-70;
+    const noteAbove=G.notesDoor&&G.notes.some(n=>!n.got&&
+      Math.abs(cx(me)-n.x)<86&&n.y<feet(me)-64&&n.y>feet(me)-230);
     const shroomNear=G.shrooms.some(sh=>Math.abs(cx(me)-sh.x)<62&&
       Math.abs(feet(me)-sh.y)<56);
     const towerJump=G.special==='tower'&&targetX!==null&&
       Math.abs(cx(me)-targetX)<175&&
       G.platforms.some(pl=>feet(me)-pl.baseY>46&&feet(me)-pl.baseY<210);
     if(aheadGap||stepUp||spikeAhead||partnerHigh||partnerBlock||
-       keyAbove||shroomNear||towerJump){
+       keyAbove||noteAbove||shroomNear||towerJump){
       out.jumpPressed=true;ai.jumpHoldT=0.30;ai.hesitate=0.12+Math.random()*0.15;
     }
   }
   if(me.grounded&&standStill&&cy(partner)<cy(me)-130&&ropeD>ROPE*0.9){out.jumpPressed=true;ai.jumpHoldT=0.3}
-  // stuck? hop. really stuck? bigger hop toward partner
-  if(me.grounded&&dir!==0&&Math.abs(me.vx)<24){ai.stuckT+=dt;
-    if(ai.stuckT>0.9){out.jumpPressed=true;ai.jumpHoldT=0.32;ai.stuckT=0}
-  }else ai.stuckT=0;
+  // stuck? hop (position-based: running into partner/wall keeps vx full)
+  if(me.grounded&&dir!==0){
+    if(ai.stuckRefX===undefined||Math.abs(cx(me)-ai.stuckRefX)>26){
+      ai.stuckRefX=cx(me);ai.stuckT=0}
+    else{ai.stuckT+=dt;
+      if(ai.stuckT>0.85){out.jumpPressed=true;ai.jumpHoldT=0.32;
+        ai.stuckT=0;ai.stuckRefX=cx(me)}}
+  }else{ai.stuckT=0;ai.stuckRefX=cx(me)}
   out.jumpHeld=ai.jumpHoldT>0;
   return out;
 }
 function hammerHead(h){
   const a=G.time*(Math.PI*2/h.period)*h.dir+h.phase;
   return{x:h.x+Math.sin(a)*h.len,y:h.y+Math.cos(a)*h.len,a};
+}
+
+/* ================= v16 new mechanics helpers ================= */
+function setPlayerSize(p,mul){
+  const f=feet(p);p.sizeMul=mul;p.w=Math.round(36*mul);p.h=Math.round(42*mul);
+  p.y=f-p.h;p.sizeT=mul===1?0:26;
+}
+function notesGotCount(){return G.notes.filter(n=>n.got).length}
+function updateNewMechanics(dt){
+  // crates: gravity, land on platforms, respawn if lost in a pit
+  for(const b of G.boxes){
+    const ox=b.x;
+    b.vy=Math.min(b.vy+GRAV*dt,1000);b.y+=b.vy*dt;
+    b.grounded=false;
+    for(const pl of G.platforms){
+      if(!pl.solidNow)continue;
+      if(b.x+b.w<pl.x+8||b.x>pl.x+pl.w-8)continue;
+      const top=topAt(pl,b.x+b.w/2);
+      if(b.y+b.h>=top&&b.y+b.h<=top+42&&b.vy>=0){
+        b.y=top-b.h;b.vy=0;b.grounded=true;b.standing=pl;break}
+    }
+    if(b.standing){b.x+=b.standing.dx||0;b.y+=b.standing.dy||0}
+    b.dx=b.x-ox;b.dy=0;b.pushSndT=Math.max(0,(b.pushSndT||0)-dt);
+    if(b.y>G.fallY+80){b.x=b.homeX;b.y=b.homeY;b.vx=0;b.vy=0;
+      toast('📦 箱子掉下去啦，自己回來了');puff(b.x+32,b.y+32,10)}
+  }
+  // fountains: water particles + sound while someone rides
+  for(const f of G.fountains){
+    f.sndT-=dt;
+    const riding=[P1,P2].some(p=>Math.abs(cx(p)-f.x)<44&&feet(p)<f.y+10&&feet(p)>f.topY);
+    if(Math.random()<dt*(riding?60:26))
+      G.particles.push({x:f.x+(Math.random()-0.5)*30,y:f.y-6,
+        vx:(Math.random()-0.5)*40,vy:-430-Math.random()*160,
+        life:0.85,t:0,r:3+Math.random()*4,col:'rgba(140,220,255,0.85)',grav:760});
+    if(riding&&f.sndT<=0){AudioSys.fountainSnd();f.sndT=0.34}
+  }
+  for(const sw of G.gravSwitches)sw.cd=Math.max(0,sw.cd-dt);
+  for(const sh of G.sizeShrooms)sh.squash=Math.max(0,(sh.squash||0)-dt*4);
 }
 
 /* ================= physics ================= */
@@ -1429,27 +1906,106 @@ function updatePlatforms(dt){
         p.balance?-0.34:-0.24,p.balance?0.34:0.24):0;
       p.angle=lerp(p.angle,target,1-Math.pow(0.002,dt));
     }
+    if(p.type==='cloud'){
+      const stood=[P1,P2].some(pl=>pl.standing===p);
+      if(p.cloudState==='solid'){
+        if(stood){p.cloudT+=dt;p.y=p.baseY+Math.min(34,p.cloudT*30);
+          p.alpha=1-Math.min(0.75,p.cloudT*0.45);
+          if(p.cloudT>1.7){p.cloudState='gone';p.cloudT=0;p.solidNow=false;
+            p.alpha=0.12;AudioSys.cloudPuff();puff(p.x+p.w/2,p.y,10)}}
+        else{p.cloudT=Math.max(0,p.cloudT-dt*1.6);
+          p.y=p.baseY+Math.min(34,p.cloudT*30);p.alpha=1-Math.min(0.75,p.cloudT*0.45)}
+      }else{
+        p.cloudT+=dt;
+        if(p.cloudT>2.8){p.cloudState='solid';p.cloudT=0;p.solidNow=true;
+          p.y=p.baseY;p.alpha=1}
+      }
+    }
     p.dx=p.x-ox;p.dy=p.y-oy;
+  }
+  // windmill blade tips as rideable pads
+  G.windmillTips=[];
+  for(const wm of G.windmills){
+    for(let i=0;i<4;i++){
+      const a=G.time*(Math.PI*2/wm.period)+wm.phase+i*Math.PI/2;
+      const tx=wm.x+Math.cos(a)*wm.len,ty=wm.y+Math.sin(a)*wm.len;
+      const prev=wm['tip'+i]||{x:tx,y:ty};
+      const tip={x:tx-38,y:ty,w:76,h:16,type:'windmillTip',solidNow:true,
+        baseX:tx-38,baseY:ty,dx:tx-38-prev.x,dy:ty-prev.y,angle:0,seed:0,alpha:1};
+      wm['tip'+i]={x:tx-38,y:ty};
+      G.windmillTips.push(tip);
+      // keep standing players glued to their tip
+      for(const p of[P1,P2])if(p.standing&&p.standing.type==='windmillTip'&&
+         p.standing.tipId===wm.x+'_'+i){p.standing=tip}
+      tip.tipId=wm.x+'_'+i;
+    }
   }
   if(G.gate&&G.gate.latched&&G.gate.open<1)G.gate.open=Math.min(1,G.gate.open+dt*0.9);
 }
 function stepPlayer(p,inp,dt,speedMul){
-  const prevFeet=feet(p);
+  const prevFeet=feet(p),prevY=p.y,prevCx=cx(p);
+  if(p.sizeT>0){p.sizeT-=dt;if(p.sizeT<=0)setPlayerSize(p,1)}
+  p.bubbleCd=Math.max(0,(p.bubbleCd||0)-dt);
+  p.swingCd=Math.max(0,(p.swingCd||0)-dt);
+  /* swing anchor: pendulum on the ring, pump with left/right,
+     jump to release and fly */
+  if(p.swing){
+    const sw=p.swing;
+    let sdir=0;if(inp.left)sdir-=1;if(inp.right)sdir+=1;
+    sw.thetaVel+=(-(GRAV/sw.len)*Math.sin(sw.theta)+sdir*2.9)*dt;
+    sw.thetaVel*=Math.pow(0.62,dt);
+    sw.theta=clamp(sw.theta+sw.thetaVel*dt,-1.25,1.25);
+    const nx=sw.ax+Math.sin(sw.theta)*sw.len,ny=sw.ay+Math.cos(sw.theta)*sw.len;
+    p.vx=(nx-cx(p))/Math.max(dt,0.001);p.vy=(ny-cy(p))/Math.max(dt,0.001);
+    p.x=nx-p.w/2;p.y=ny-p.h/2;p.grounded=false;p.standing=null;
+    if(sdir!==0)p.face=sdir;
+    if(inp.jumpPressed){
+      const boost=1.22;
+      p.vx=Math.cos(sw.theta)*sw.thetaVel*sw.len*boost+90;
+      p.vy=-Math.sin(sw.theta)*sw.thetaVel*sw.len*boost-190;
+      p.swing=null;p.swingCd=0.7;p.squash=-0.4;
+      AudioSys.swingRelease();say(p===P2?'飛啦——！':'',1.2);
+    }
+    return;
+  }
+  /* bubble float: slow rise, steer with left/right, jump pops it */
+  if(p.bubble){
+    let bdir=0;if(inp.left)bdir-=1;if(inp.right)bdir+=1;
+    p.vx=lerp(p.vx,bdir*165,Math.min(1,dt*4));
+    p.vy=lerp(p.vy,-126,Math.min(1,dt*3.4));
+    {const pt=p===P1?P2:P1;
+     if(!pt.grounded&&cy(pt)>cy(p)+70)pt.vy=Math.min(pt.vy,-118)}
+    p.x+=p.vx*dt;p.y+=p.vy*dt;p.grounded=false;p.standing=null;
+    if(bdir!==0)p.face=bdir;
+    if(Math.random()<dt*7)puff(cx(p)+(Math.random()-0.5)*56,cy(p)+30,1);
+    const topY=G.bubbleZone?G.bubbleZone.topY:-1e9;
+    if(inp.jumpPressed||cy(p)<topY){
+      p.bubble=false;p.bubbleCd=1.1;p.vy=Math.min(p.vy,-60);
+      AudioSys.bubblePop();puff(cx(p),cy(p),10);
+    }
+    return;
+  }
   p.stun-=dt;p.hurtCd-=dt;p.blink-=dt;if(p.blink<-0.12)p.blink=2+Math.random()*2.6;
   p.squash=lerp(p.squash,0,1-Math.pow(0.0001,dt));
   const speed=RUN*(speedMul||1);
   let dir=0;
   if(p.stun<=0){if(inp.left)dir-=1;if(inp.right)dir+=1}
   if(dir!==0)p.face=dir;
-  const onIce=p.grounded&&p.standing&&p.standing.type==='ice';
+  const onIce=p.grounded&&p.standing&&(p.standing.type==='ice'||p.standing.ice);
   const slippery=onIce||G.weather==='rain';
   const onSlide=p.grounded&&p.standing&&p.standing.type==='slide';
   const accel=p.grounded?(onIce?900:slippery?1500:2600):1700;
-  const maxSp=speed*(onSlide?1.65:onIce?1.12:1);
+  const wnd=windAt(p);
+  p.windLean=wnd?wnd.dir*wnd.strength:0;
+  let maxSp=speed*(onSlide?1.65:onIce?1.12:1);
+  if(wnd&&dir===wnd.dir&&wnd.dir>0)maxSp+=330*wnd.strength; // tailwind run boost
+  if(wnd&&dir!==0&&dir!==wnd.dir)maxSp=Math.max(86,maxSp-205*wnd.strength);
+  let accelEff=accel;
+  if(wnd&&dir!==0&&dir!==wnd.dir)accelEff=accel*(1-0.62*wnd.strength);
   if(dir!==0){
     if(Math.abs(p.vx)>maxSp&&Math.sign(p.vx)===dir)
       p.vx-=Math.sign(p.vx)*Math.min(Math.abs(p.vx)-maxSp,1500*dt); // keep momentum, decay gently
-    else p.vx=clamp(p.vx+dir*accel*dt,-maxSp,maxSp);
+    else p.vx=clamp(p.vx+dir*accelEff*dt,-maxSp,maxSp);
   }
   else if(p.grounded&&onIce)p.vx=lerp(p.vx,0,1-Math.pow(0.55,dt)); // ice: barely brakes
   else if(p.grounded&&slippery)p.vx=lerp(p.vx,0,1-Math.pow(0.004,dt));
@@ -1460,10 +2016,20 @@ function stepPlayer(p,inp,dt,speedMul){
     if(Math.random()<dt*8)puff(cx(p)-20,feet(p),1);
   }
   if(onIce&&Math.abs(p.vx)>190&&Math.random()<dt*3)AudioSys.iceSlide();
-  // wind
-  for(const w of G.winds){
-    if(cx(p)>w.x&&cx(p)<w.x+w.w&&cy(p)>w.y&&cy(p)<w.y+w.h)
-      p.vx+=w.force*(p.grounded?0.35:1)*dt;
+  // v16 gust wind: drag toward wind speed (bounded, ~2x v15 force).
+  // Peak: tailwind terminal 640, headwind terminal -380; from a run
+  // headwind accel ~-850 (v15: -460), tailwind shoves you fast.
+  // Standing still grounded = brace, barely pushed. Calm windows
+  // between gusts are the time to cross headwind gaps.
+  if(wnd){
+    const windSpeed=wnd.dir*(wnd.dir>0?680:345)*wnd.strength;
+    let k;
+    if(!p.grounded)k=2.15;
+    else if(dir===0)k=0.055;                   // brace: barely budges
+    else if(dir===wnd.dir)k=0.62;              // running with it
+    else k=0.5;                                // pushing into it
+    p.vx+=(windSpeed-p.vx)*Math.min(1,k*dt);
+    if(p.grounded&&dir===0&&Math.abs(p.vx)<26)p.vx=lerp(p.vx,0,Math.min(1,dt*7));
   }
   // seesaw slide
   if(p.standing&&p.standing.type==='seesaw')
@@ -1509,14 +2075,51 @@ function stepPlayer(p,inp,dt,speedMul){
   const partner=p===P1?P2:P1;
   const ropeD=dist(cx(p),cy(p),cx(partner),cy(partner));
   p.hangCd-=dt;
-  if(p.jumpBuf>0&&p.stun<=0&&p.coyote>0){
-    p.vy=-JUMP_V;p.grounded=false;p.standing=null;p.coyote=0;p.jumpBuf=0;
-    p.squash=-0.35;AudioSys.jump();puff(cx(p),feet(p),5);
+  /* gravity: global flip switch, or local magnet ceiling */
+  let grav=G.gravDir||1;
+  for(const mg of G.magnets){
+    if(cx(p)>mg.x&&cx(p)<mg.x+mg.w&&cy(p)<mg.y+118){
+      if(!p.magOn){p.magOn=true;AudioSys.magnetSnd();
+        say(p===P2?'哇，我倒著走！':'',1.4)}
+    }else if(cx(p)<=mg.x-6||cx(p)>=mg.x+mg.w+6)p.magOn=false;
   }
-  if(!inp.jumpHeld&&p.vy<-330&&!p.jumpCut){p.vy=-330;p.jumpCut=true}
+  if(p.magOn)grav=-1;
+  p.grav=grav;
+  if(p.jumpBuf>0&&p.stun<=0&&p.coyote>0){
+    p.vy=-JUMP_V*grav;p.grounded=false;p.standing=null;p.coyote=0;p.jumpBuf=0;
+    p.squash=-0.35;AudioSys.jump();puff(cx(p),grav>0?feet(p):p.y,5);
+  }
+  if(!inp.jumpHeld&&!p.jumpCut){
+    if(grav>0&&p.vy<-330){p.vy=-330;p.jumpCut=true}
+    if(grav<0&&p.vy>330){p.vy=330;p.jumpCut=true}
+  }
   if(p.grounded)p.jumpCut=false;
-  p.vy=Math.min(p.vy+GRAV*dt,1150);
+  p.vy=clamp(p.vy+GRAV*grav*dt,-1150,1150);
+  // fountain jet carries you up
+  p.inFountain=false;
+  for(const f of G.fountains){
+    if(Math.abs(cx(p)-f.x)<40&&feet(p)<f.y+14&&feet(p)>f.topY){
+      p.vy=Math.max(-472,p.vy-3400*dt);
+      p.grounded=false;p.standing=null;p.inFountain=true;
+      if(Math.random()<dt*22)puff(cx(p),feet(p),1);
+    }
+  }
   p.x+=p.vx*dt;p.y+=p.vy*dt;
+  // swing grab: jump near a ring
+  if(!p.grounded&&p.swingCd<=0&&G.state==='play'){
+    for(const sw of G.swings){
+      const rx=sw.ax,ry=sw.ay+sw.len;
+      if(dist(cx(p),cy(p),rx,ry)<84){
+        p.swing={ax:sw.ax,ay:sw.ay,len:sw.len,
+          theta:Math.atan2(cx(p)-sw.ax,Math.max(24,cy(p)-sw.ay)),
+          thetaVel:clamp(p.vx/sw.len,-1.6,1.6)};
+        p.vx=0;p.vy=0;AudioSys.swingGrab();
+        say(p===P2?'抓到了！盪起來！':'抓到了！',1.4);
+        break;
+      }
+    }
+    if(p.swing)return;
+  }
   // bounce pads
   for(const pad of G.pads){
     if(p.vy>60&&cx(p)>pad.x-6&&cx(p)<pad.x+pad.w+6&&feet(p)>pad.y-26&&prevFeet<=pad.y+8){
@@ -1541,27 +2144,99 @@ function stepPlayer(p,inp,dt,speedMul){
   // landing (one-way platforms: forgiving, jump up through them)
   const wasGrounded=p.grounded,fallSpeed=p.vy;
   p.grounded=false;
-  if(p.vy>=-40){
+  if(grav>0&&p.vy>=-40&&!p.inFountain){
     let best=null,bestTop=1e9;
-    for(const pl of G.platforms){
+    const grounds=G.platforms.concat(G.windmillTips||[]);
+    for(const pl of grounds){
       if(!pl.solidNow)continue;
       if(cx(p)<pl.x-12||cx(p)>pl.x+pl.w+12)continue;
       const top=topAt(pl,cx(p));
       if(prevFeet<=top+16&&feet(p)>=top-4&&top<bestTop){best=pl;bestTop=top}
+    }
+    for(const b of G.boxes){ // stand on the crate
+      if(cx(p)<b.x-8||cx(p)>b.x+b.w+8)continue;
+      if(prevFeet<=b.y+16&&feet(p)>=b.y-4&&b.y<bestTop){best=b;bestTop=b.y}
     }
     if(best){
       p.y=bestTop-p.h;
       if(!wasGrounded&&fallSpeed>260){p.squash=clamp(fallSpeed/1600,0.15,0.5);AudioSys.land();puff(cx(p),bestTop,6)}
       p.vy=0;p.grounded=true;p.standing=best;
     }
+  }else if(grav<0&&p.vy<=40){
+    // flipped: land on platform undersides (ceiling walking)
+    let best=null,bestUnder=-1e9;
+    for(const pl of G.platforms){
+      if(!pl.solidNow)continue;
+      if(cx(p)<pl.x-12||cx(p)>pl.x+pl.w+12)continue;
+      const under=pl.y+pl.h;
+      if(prevY>=under-18&&p.y<=under+4&&under>bestUnder){best=pl;bestUnder=under}
+    }
+    if(best){
+      p.y=bestUnder;
+      if(!wasGrounded&&fallSpeed<-260){p.squash=0.3;AudioSys.land()}
+      p.vy=0;p.grounded=true;p.standing=best;
+    }
   }
   if(!p.grounded)p.standing=null;
+  /* blocks: cracked stone smashes when big; solid blocks/tunnel walls
+     push you out sideways */
+  for(const bl of G.blocks){
+    if(bl.broken)continue;
+    if(p.x+p.w>bl.x&&p.x<bl.x+bl.w&&p.y+p.h>bl.y&&p.y<bl.y+bl.h){
+      if(bl.cracked&&p.sizeMul>1.3&&Math.abs(p.vx)>30){
+        bl.broken=true;AudioSys.smash();G.shake=Math.max(G.shake,6);
+        puff(bl.x+bl.w/2,bl.y+bl.h/2,18);sparkle(bl.x+bl.w/2,bl.y+60);
+        say(p===P2?'撞碎啦！我好大隻！':'撞碎啦！',1.6);
+        continue;
+      }
+      if(prevCx<=bl.x){p.x=bl.x-p.w;if(p.vx>0)p.vx=0}
+      else if(prevCx>=bl.x+bl.w){p.x=bl.x+bl.w;if(p.vx<0)p.vx=0}
+      else if(feet(p)-bl.y<bl.y+bl.h-p.y){p.y=bl.y-p.h;p.vy=0;p.grounded=true}
+      else{p.y=bl.y+bl.h;if(p.vy<0)p.vy=0}
+    }
+  }
+  /* crate pushing: BOTH players same side, same direction, or it
+     doesn't budge (and blocks you) */
+  for(const b of G.boxes){
+    if(p.x+p.w>b.x-9&&p.x<b.x+b.w+9&&feet(p)>b.y+14&&p.y<b.y+b.h-6){
+      const fromLeft=prevCx<b.x+b.w/2;
+      const pushDir=fromLeft?1:-1;
+      const myIn=p===P1?(G.lastIn1||{}):(G.lastIn2||{});
+      const ptIn=partner===P1?(G.lastIn1||{}):(G.lastIn2||{});
+      const iPush=pushDir>0?myIn.right:myIn.left;
+      const ptPush=(pushDir>0?ptIn.right:ptIn.left)&&partner.grounded&&
+        Math.abs(cx(partner)-(fromLeft?b.x:b.x+b.w))<120&&
+        Math.abs(feet(partner)-(b.y+b.h))<70;
+      if(iPush&&ptPush&&p.grounded){
+        const mover=pushDir>0?cx(p)>=cx(partner):cx(p)<=cx(partner);
+        if(mover)b.x+=pushDir*104*dt;
+        if(b.pushSndT<=0){AudioSys.boxPush();b.pushSndT=0.3}
+        p.x=fromLeft?b.x-p.w:b.x+b.w;
+      }else{
+        p.x=fromLeft?b.x-p.w:b.x+b.w;
+        if(Math.sign(p.vx)===pushDir)p.vx=0;
+        if(iPush&&G.boxHintT===undefined||iPush&&(G.boxHintT||0)<=0){
+          toast('📦 一個人推不動，兩個人一起推！');G.boxHintT=4}
+      }
+    }
+  }
+  G.boxHintT=Math.max(0,(G.boxHintT||0)-dt);
   // gate wall
   if(G.gate){
     const g=G.gate,effH=g.h*(1-g.open),top=g.y-effH;
     if(effH>30&&p.x+p.w>g.x&&p.x<g.x+g.w&&feet(p)>top+14&&p.y<g.y){
       if(cx(p)<g.x+g.w/2)p.x=g.x-p.w;else p.x=g.x+g.w;
       p.vx=0;
+    }
+  }
+  // music-note door at the goal entrance
+  if(G.notesDoor&&notesGotCount()<G.notes.length&&G.goal){
+    const dx0=G.goal.zoneL-6;
+    if(p.x+p.w>dx0&&p.x<dx0+26&&feet(p)>G.goal.y-190&&feet(p)<G.goal.y+30){
+      if(cx(p)<dx0+13)p.x=dx0-p.w;else p.x=dx0+26;
+      p.vx=0;
+      G.keyHintT=(G.keyHintT||0)-dt;
+      if(G.keyHintT<=0){toast('🎵 音符還沒集滿喔（'+notesGotCount()+'/'+G.notes.length+'）');G.keyHintT=4}
     }
   }
   // locked key door at the goal entrance
@@ -1662,6 +2337,11 @@ function checkEvents(dt){
       s.got=true;G.starsGot++;AudioSys.star();sparkle(s.x,s.y);updateHUD();saveSession()}
     // spikes
     for(const s of G.spikes){
+      if(p.bubble&&cx(p)>s.x-16&&cx(p)<s.x+s.w+16&&feet(p)>s.y-56&&feet(p)<s.y+22){
+        p.bubble=false;p.bubbleCd=1.1;p.vy=-260;p.vx=(cx(p)>s.x+s.w/2?1:-1)*200;
+        AudioSys.bubblePop();say(p===P2?'泡泡破啦！':'',1.3);puff(cx(p),cy(p),12);
+        continue;
+      }
       if(cx(p)>s.x+8&&cx(p)<s.x+s.w-8&&feet(p)>s.y-16&&feet(p)<s.y+22&&p.vy>-260){
         failTogether('spikes');return}
     }
@@ -1704,6 +2384,56 @@ function checkEvents(dt){
       }
     }
   }
+  // music notes: each plays the next scale tone
+  for(const n of G.notes)if(!n.got){
+    for(const p of[P1,P2])if(dist(cx(p),cy(p),n.x,n.y)<52){
+      n.got=true;AudioSys.noteTone(notesGotCount()-1);
+      sparkle(n.x,n.y);updateHUD();saveSession();
+      if(notesGotCount()>=G.notes.length){
+        toast('🎵 音符集滿啦，門開了！');AudioSys.doorOpen();
+        say('門開啦，快走！',2)}
+      break;
+    }
+  }
+  // bubble zone: walk in to float up
+  if(G.bubbleZone)for(const p of[P1,P2]){
+    if(!p.bubble&&(p.bubbleCd||0)<=0&&
+       dist(cx(p),cy(p),G.bubbleZone.x,G.bubbleZone.y)<62){
+      p.bubble=true;p.vy=-80;p.grounded=false;p.standing=null;
+      AudioSys.bubbleIn();say(p===P2?'哇，我在泡泡裡！':'泡泡！',1.6);
+    }
+  }
+  // size mushrooms
+  for(const sh of G.sizeShrooms){
+    sh.squash=Math.max(0,(sh.squash||0)-dt*4);
+    for(const p of[P1,P2]){
+      const want=sh.big?1.55:0.62;
+      if(Math.abs(cx(p)-sh.x)<46&&Math.abs(feet(p)-sh.y)<54&&
+         Math.abs(p.sizeMul-want)>0.05){
+        setPlayerSize(p,want);sh.squash=1;
+        if(sh.big){AudioSys.sizeUp();say(p===P2?'我變大啦！':'變大啦！',1.6)}
+        else{AudioSys.sizeDown();say(p===P2?'我變小啦，鑽洞！':'變小啦！',1.6)}
+        puff(cx(p),cy(p),10);
+      }
+    }
+  }
+  // gravity switches
+  for(const sw of G.gravSwitches){
+    if(sw.cd>0)continue;
+    for(const p of[P1,P2]){
+      const onIt=sw.ceil
+        ?(p.grounded&&Math.abs(cx(p)-sw.x)<44&&Math.abs(p.y-sw.y)<40)
+        :(p.grounded&&Math.abs(cx(p)-sw.x)<44&&Math.abs(feet(p)-sw.y)<40);
+      if(onIt){
+        G.gravDir*=-1;sw.cd=1.6;
+        for(const q of[P1,P2]){q.grounded=false;q.standing=null;q.vy=0}
+        AudioSys.gravFlip();G.shake=Math.max(G.shake,4);
+        toast(G.gravDir<0?'🔄 重力翻過來啦，倒著走！':'🔄 重力翻回來啦！');
+        say(G.gravDir<0?'哇——倒過來了！':'翻回來啦！',1.8);
+        updateHUD();break;
+      }
+    }
+  }
   // checkpoint
   const cf=G.checkpointFlag;
   if(cf&&!G.checkpointOn&&
@@ -1727,7 +2457,8 @@ function checkEvents(dt){
     let pressedCount=0;
     for(const plate of G.plates){
       const was=plate.pressed;
-      plate.pressed=[P1,P2].some(p=>p.grounded&&Math.abs(cx(p)-plate.x)<40&&Math.abs(feet(p)-plate.y)<26);
+      plate.pressed=[P1,P2].some(p=>p.grounded&&Math.abs(cx(p)-plate.x)<40&&Math.abs(feet(p)-plate.y)<26)||
+        G.boxes.some(b=>Math.abs(b.x+b.w/2-plate.x)<46&&Math.abs(b.y+b.h-plate.y)<30);
       if(plate.pressed)pressedCount++;
       if(plate.pressed&&!was)AudioSys.plate();
     }
@@ -1741,6 +2472,7 @@ function checkEvents(dt){
   // goal: EITHER one arriving clears the level (rope pulls partner in
   // for the celebration) — requiring both was too hard to ever clear
   const inGoal=p=>(!G.keyDoor||(G.key&&G.key.got))&&
+    (!G.notesDoor||notesGotCount()>=G.notes.length)&&
     cx(p)>G.goal.zoneL&&cx(p)<G.goal.zoneR&&Math.abs(feet(p)-G.goal.y)<70;
   const g1=inGoal(P1),g2=inGoal(P2);
   if(g1||g2){levelClear(g1&&g2?0:(g1?1:2));return}
@@ -1749,10 +2481,92 @@ function checkEvents(dt){
   // rescue gets its chance first (tryStartRescue runs before this).
   if(cy(P1)>G.fallY||cy(P2)>G.fallY){
     const low=cy(P1)>G.fallY?P1:P2,other=low===P1?P2:P1;
-    if(other.grounded&&!G.rescue)startRescue(low,other);
+    if(other.grounded&&!G.rescue&&(G.gravDir||1)>0)startRescue(low,other);
     else failTogether('fall');
   }
+  if((G.gravDir||1)<0){
+    const topY=Math.min(...G.platforms.map(pl=>pl.baseY))-560;
+    if(cy(P1)<topY||cy(P2)<topY)failTogether('fall');
+  }
 }
+/* ================= strong gusting wind （快走快走） =================
+   v16: wind is ~2x stronger and comes in gusts:
+   calm -> warn （風要來了， leaves fly, whoosh rises) -> GUST -> ease.
+   Tailwind gusts shove you fast （快走快走！); headwind gusts you lean
+   into, brace by standing still, or wait out. Rescue pauses the cycle
+   (update() returns early), so climbing is never rushed. */
+function windActive(){return G.windState&&G.windState.scale>0&&(G.winds.length||G.weather==='wind')}
+function windAt(p){
+  const ws=G.windState;
+  if(!ws||ws.scale<=0)return null;
+  let inside=G.weather==='wind';
+  if(!inside)for(const w of G.winds)
+    if(cx(p)>w.x&&cx(p)<w.x+w.w&&cy(p)>w.y&&cy(p)<w.y+w.h){inside=true;break}
+  if(!inside)return null;
+  return{dir:ws.dir,strength:ws.strength*ws.scale,phase:ws.phase,
+    tail:ws.dir>0};
+}
+function windPromptShow(text,kind){
+  G.windPrompt={text,t:1.35,kind:kind||''};
+}
+function spawnWindParts(dt){
+  const ws=G.windState;
+  if(!windActive()||G.state!=='play')return;
+  const rate=ws.phase==='gust'?46:ws.phase==='warn'?22:7;
+  if(Math.random()<dt*rate&&G.windParts.length<130){
+    const dir=ws.dir;
+    G.windParts.push({
+      x:G.cam.x-dir*(VW/G.cam.zoom/2+60)+ (Math.random()-0.5)*160,
+      y:G.cam.y+(Math.random()-0.62)*(VH/G.cam.zoom),
+      vx:dir*(430+760*ws.strength)*(0.75+Math.random()*0.5),
+      vy:(Math.random()-0.5)*70,life:1.5+Math.random(),t:0,
+      r:3+Math.random()*5,rot:Math.random()*6,
+      col:['#8fe388','#ffd9ec','#fff3b0','#b8f1cc'][Math.floor(Math.random()*4)]});
+  }
+}
+function updateWindParts(dt){
+  for(let i=G.windParts.length-1;i>=0;i--){const q=G.windParts[i];q.t+=dt;
+    if(q.t>q.life){G.windParts.splice(i,1);continue}
+    q.x+=q.vx*dt;q.y+=(q.vy+Math.sin(q.t*9+q.rot)*46)*dt;q.rot+=dt*7}
+  if(G.windPrompt.t>0)G.windPrompt.t-=dt;
+}
+function updateWind(dt){
+  const ws=G.windState;
+  updateWindParts(dt);
+  if(!windActive()){AudioSys.windBoost=0;return}
+  ws.t-=dt;
+  const ease=(a,b,f)=>a+(b-a)*f;
+  if(ws.phase==='calm'){
+    ws.strength=ease(ws.strength,0.22,Math.min(1,dt*2));
+    if(ws.t<=0){ws.phase='warn';ws.t=1.15;ws.seq++;
+      windPromptShow('風要來了！💨','warn');
+      say('風要來了，站穩喔！',1.5)}
+  }else if(ws.phase==='warn'){
+    ws.strength=ease(0.22,0.58,1-Math.max(0,ws.t)/1.15);
+    if(ws.t<=0){ws.phase='gust';ws.t=2.5+Math.random()*1.2;ws.seq++;
+      if(ws.dir>0){windPromptShow('快走快走！💨','tail');
+        say('順風！快走快走！',1.6)}
+      else windPromptShow('逆風！站穩頂住！💨','head')}
+  }else if(ws.phase==='gust'){
+    ws.strength=ease(ws.strength,1,Math.min(1,dt*3.2));
+    if(ws.t<=0){ws.phase='ease';ws.t=1.25;ws.seq++}
+  }else{ // ease
+    ws.strength=ease(1,0.22,1-Math.max(0,ws.t)/1.25);
+    if(ws.t<=0){ws.phase='calm';ws.t=2.3+Math.random()*1.4;ws.seq++}
+  }
+  spawnWindParts(dt);
+  AudioSys.windBoost=ws.strength*ws.scale;
+  AudioSys.setWindAudio(ws.strength*ws.scale);
+}
+/* guest: state arrives via snapshot; just visuals + audio + prompt */
+function updateWindVisual(dt){
+  updateWindParts(dt);
+  if(!windActive()){AudioSys.windBoost=0;return}
+  spawnWindParts(dt);
+  AudioSys.windBoost=G.windState.strength*G.windState.scale;
+  AudioSys.setWindAudio(G.windState.strength*G.windState.scale);
+}
+
 /* ================= weather events + bird chase ================= */
 function updateWeather(dt){
   if(G.state!=='play')return;
@@ -1862,6 +2676,9 @@ function startRescue(dangler,anchor){
   };
   dangler.vx=0;dangler.vy=0;dangler.grounded=false;dangler.standing=null;
   anchor.vx=0;anchor.vy=0;
+  if(G.windState){G.windState.strength=Math.min(G.windState.strength,0.2);
+    if(G.windState.phase==='gust'){G.windState.phase='ease';G.windState.t=1.25}}
+  AudioSys.windBoost=0;
   AudioSys.rescueStart();G.shake=Math.max(G.shake,3);
   say(dangler===P2&&G.mode==='ai'?'救命——我吊住了！':'好好自救啊～快爬～',2.2);
   return true;
@@ -1935,6 +2752,7 @@ function aiRescuePlan(r){
   r.aiPlan=clamp(target,0.03,0.97);
 }
 function tryStartRescue(dt){
+  if((G.gravDir||1)<0||P1.bubble||P2.bubble||P1.swing||P2.swing)return;
   if(G.rescue||G.state!=='play'||G.rescueCd>0)return;
   for(const p of[P1,P2]){
     const partner=p===P1?P2:P1;
@@ -2121,8 +2939,10 @@ function update(dt){
   else{in1=G.autoPlay?aiInput(dt,P1,P2):humanInput('p1');
     in2=G.mode==='ai'?aiInput(dt):humanInput('p2')}
   jumpQueued.p1=false;jumpQueued.p2=false;
+  G.lastIn1=in1;G.lastIn2=in2;
   G.rescueCd=Math.max(0,G.rescueCd-dt);
-  if(G.rescue){updateRescue(dt,in1,in2);return}
+  if(G.rescue){updateRescue(dt,in1,in2);return} // wind cycle pauses too
+  updateWind(dt);
   const sub=3,sdt=dt/sub;
   for(let i=0;i<sub;i++){
     stepPlayer(P1,in1,sdt,1);
@@ -2132,6 +2952,7 @@ function update(dt){
   }
   tryStartRescue(dt);
   if(G.rescue)return;
+  updateNewMechanics(dt);
   updateWeather(dt);
   updateBird(dt);
   if(G.state!=='play')return;
@@ -2139,7 +2960,8 @@ function update(dt){
   // camera: midpoint, zoom out if separated
   const mx=(cx(P1)+cx(P2))/2,my=(cy(P1)+cy(P2))/2;
   const sep=dist(cx(P1),cy(P1),cx(P2),cy(P2));
-  const zoom=targetZoom(VW,VH,sep,Math.abs(cy(P1)-cy(P2)));
+  let zoom=targetZoom(VW,VH,sep,Math.abs(cy(P1)-cy(P2)));
+  if(windActive())zoom*=1-0.07*G.windState.strength; // gust: slight zoom-out
   const k=1-Math.pow(0.0015,dt);
   G.cam.x=lerp(G.cam.x,mx+55,k);G.cam.y=lerp(G.cam.y,my-25,k);
   G.cam.zoom=lerp(G.cam.zoom,zoom,1-Math.pow(0.01,dt));
@@ -2290,11 +3112,22 @@ function drawPlatform(p,t){
   // body
   ctx.fillStyle=th.plat;rr(p.x,p.y,p.w,p.h+16,9);ctx.fill();
   ctx.fillStyle='rgba(0,0,0,0.20)';rr(p.x,p.y+p.h+2,p.w,12,6);ctx.fill();
+  if(p.type==='cloud'){
+    ctx.globalAlpha=p.alpha;
+    ctx.fillStyle='rgba(255,255,255,0.96)';
+    ellipse(p.x+p.w/2,p.y+8,p.w/2,20);
+    ellipse(p.x+30,p.y+2,34,17);ellipse(p.x+p.w-30,p.y+2,36,18);
+    ellipse(p.x+p.w/2,p.y-6,42,19);
+    ctx.fillStyle='rgba(170,210,240,0.8)';
+    ellipse(p.x+p.w/2,p.y+16,p.w/2-14,10);
+    ctx.globalAlpha=1;ctx.restore();return;
+  }
   // top strip
   ctx.fillStyle=p.type==='conveyor'?'#3a3f52':
-    p.type==='ice'?'#cdeeff':p.type==='slide'?'#ffd9a0':th.top;
+    p.type==='magnetCeil'?'#e8506b':p.type==='gravCeil'?'#9775fa':
+    (p.type==='ice'||p.ice)?'#cdeeff':p.type==='slide'?'#ffd9a0':th.top;
   rr(p.x-2,p.y-5,p.w+4,15,7);ctx.fill();
-  if(p.type==='ice'){
+  if(p.type==='ice'||p.ice){
     ctx.strokeStyle='rgba(255,255,255,0.95)';ctx.lineWidth=3;ctx.lineCap='round';
     for(let i=0;i<p.w/56;i++){const ix=p.x+22+i*56+hash1(p.seed+i)*16;
       ctx.beginPath();ctx.moveTo(ix,p.y+1);ctx.lineTo(ix+22,p.y-3);ctx.stroke()}
@@ -2329,6 +3162,14 @@ function drawPlatform(p,t){
   if(p.type==='moving'){
     ctx.fillStyle='rgba(255,255,255,0.9)';ctx.font='900 17px sans-serif';ctx.textAlign='center';
     ctx.fillText(p.axis==='x'?'◀ ▶':'▲ ▼',p.x+p.w/2,p.y+26);
+  }
+  if(p.type==='magnetCeil'){
+    ctx.fillStyle='#fff';ctx.font='900 16px sans-serif';ctx.textAlign='center';
+    for(let x=p.x+44;x<p.x+p.w-20;x+=92)ctx.fillText('🧲',x,p.y+30);
+  }
+  if(p.type==='gravCeil'){
+    ctx.fillStyle='rgba(255,255,255,0.92)';ctx.font='900 15px sans-serif';ctx.textAlign='center';
+    for(let x=p.x+44;x<p.x+p.w-20;x+=92)ctx.fillText('🔄',x,p.y+30);
   }
   if(p.type==='conveyor'){
     ctx.strokeStyle='#ffd94d';ctx.lineWidth=4;ctx.lineCap='round';
@@ -2367,7 +3208,9 @@ function drawSign(x,y,text,col){
 }
 function drawFlag(x,y,col,big){
   ctx.fillStyle='#6b4a2f';ctx.fillRect(x-3,y-(big?128:96),6,big?128:96);
-  const wob=Math.sin(G.time*6)*5,fw=big?64:46,fh=big?42:30,top=y-(big?128:96);
+  const wAmp=5+(windActive()?G.windState.strength*13:0);
+  const wob=Math.sin(G.time*(6+(windActive()?G.windState.strength*9:0)))*wAmp,
+    fw=big?64:46,fh=big?42:30,top=y-(big?128:96);
   ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x+3,top+2);
   ctx.quadraticCurveTo(x+3+fw*0.55,top+fh*0.3+wob,x+3+fw,top+fh*0.55+wob);
   ctx.quadraticCurveTo(x+3+fw*0.5,top+fh*0.8,x+3,top+fh);ctx.closePath();ctx.fill();
@@ -2382,19 +3225,34 @@ function drawStar(x,y,r,rot){
 }
 function drawWorld(t){
   const th=G.theme;
-  // wind zones
+  // wind zones: streaks speed up / brighten with the gust
+  const ws=G.windState,wStr=windActive()?ws.strength*ws.scale:0.25;
   for(const w of G.winds){
-    ctx.fillStyle='rgba(255,255,255,0.13)';rr(w.x,w.y,w.w,w.h,24);ctx.fill();
-    ctx.strokeStyle='rgba(255,255,255,0.75)';ctx.lineWidth=4;ctx.lineCap='round';
-    for(let i=0;i<7;i++){
-      const speed=260,span=w.w-70;
+    ctx.fillStyle='rgba(255,255,255,'+(0.08+wStr*0.13).toFixed(3)+')';
+    rr(w.x,w.y,w.w,w.h,24);ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,'+(0.45+wStr*0.5).toFixed(3)+')';
+    ctx.lineWidth=3+wStr*3;ctx.lineCap='round';
+    const nStreak=ws.phase==='gust'?11:7;
+    for(let i=0;i<nStreak;i++){
+      const speed=240+980*wStr,span=w.w-70;
       let lx=w.x+35+(((hash1(i*19)*span)+t*speed*w.dir)%span+span)%span;
-      const ly=w.y+26+hash1(i*23)*(w.h-52);
-      ctx.beginPath();ctx.moveTo(lx-w.dir*26,ly);ctx.lineTo(lx+w.dir*20,ly);
+      const ly=w.y+26+hash1(i*23)*(w.h-52)+Math.sin(t*7+i*2)*4*wStr;
+      const len=26+64*wStr;
+      ctx.beginPath();ctx.moveTo(lx-w.dir*len,ly);ctx.lineTo(lx+w.dir*20,ly);
       ctx.lineTo(lx+w.dir*8,ly-8);ctx.moveTo(lx+w.dir*20,ly);ctx.lineTo(lx+w.dir*8,ly+8);ctx.stroke();
     }
     ctx.fillStyle='rgba(255,255,255,0.95)';ctx.font='900 21px sans-serif';ctx.textAlign='center';
-    ctx.fillText(w.dir>0?'風 →→':'←← 風',w.x+w.w/2,w.y+30);
+    ctx.fillText(w.dir>0?'💨 風 →→':'←← 風 💨',w.x+w.w/2,w.y+30);
+  }
+  // mechanic segment signs (v16 props)
+  for(const pr of G.props){
+    ctx.fillStyle='#7a5230';ctx.fillRect(pr.x-3,pr.y-46,6,46);
+    ctx.font='900 15px "PingFang TC","Microsoft JhengHei",sans-serif';
+    const tw=ctx.measureText(pr.icon+' '+pr.label).width+22;
+    ctx.fillStyle='rgba(255,247,232,0.96)';rr(pr.x-tw/2,pr.y-82,tw,38,12);ctx.fill();
+    ctx.strokeStyle='#8a5a33';ctx.lineWidth=2.5;rr(pr.x-tw/2,pr.y-82,tw,38,12);ctx.stroke();
+    ctx.fillStyle='#5b3a1e';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(pr.icon+' '+pr.label,pr.x,pr.y-62);
   }
   for(const p of G.platforms)drawPlatform(p,t);
   // start / checkpoint / goal markers
@@ -2552,6 +3410,121 @@ function drawWorld(t){
       ctx.fillText('🔒',dx0+13,G.goal.y-96);
     }
   }
+  // swing anchors + rings
+  for(const sw of G.swings){
+    ctx.strokeStyle='rgba(122,82,48,0.85)';ctx.lineWidth=5;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(sw.ax-46,sw.ay-14);ctx.lineTo(sw.ax+46,sw.ay-14);ctx.stroke();
+    ctx.fillStyle='#7a5230';ellipse(sw.ax,sw.ay-14,10,10);
+    const holder=[P1,P2].find(q=>q.swing&&q.swing.ax===sw.ax);
+    const th=holder?holder.swing.theta:Math.sin(t*1.6+sw.ax)*0.08;
+    const rx=sw.ax+Math.sin(th)*sw.len,ry=sw.ay+Math.cos(th)*sw.len;
+    ctx.strokeStyle='#a86a3d';ctx.lineWidth=4.5;
+    ctx.beginPath();ctx.moveTo(sw.ax,sw.ay-10);ctx.lineTo(rx,ry);ctx.stroke();
+    ctx.strokeStyle='#ffd166';ctx.lineWidth=6;
+    ctx.beginPath();ctx.arc(rx,ry,17,0,6.283);ctx.stroke();
+    ctx.fillStyle='#fff';ctx.font='900 14px sans-serif';ctx.textAlign='center';
+    if(!holder)ctx.fillText('🪝 跳起來抓！',rx,ry-32);
+  }
+  // bubble zone
+  if(G.bubbleZone){
+    const bz=G.bubbleZone,bob=Math.sin(t*2.4)*5;
+    ctx.strokeStyle='rgba(150,225,255,0.95)';ctx.lineWidth=4;
+    ctx.fillStyle='rgba(180,235,255,0.20)';
+    ctx.beginPath();ctx.arc(bz.x,bz.y+bob,52,0,6.283);ctx.fill();ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,0.85)';ellipse(bz.x-18,bz.y-20+bob,13,8);
+    ctx.font='26px sans-serif';ctx.textAlign='center';
+    ctx.fillText('🫧',bz.x,bz.y+9+bob);
+    ctx.fillStyle='#fff';ctx.font='900 14px sans-serif';
+    ctx.fillText('走進泡泡',bz.x,bz.y-66+bob);
+  }
+  // crates
+  for(const b of G.boxes){
+    ctx.fillStyle='#c98a4b';rr(b.x,b.y,b.w,b.h,8);ctx.fill();
+    ctx.strokeStyle='#8a5a33';ctx.lineWidth=4;rr(b.x,b.y,b.w,b.h,8);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(b.x+5,b.y+5);ctx.lineTo(b.x+b.w-5,b.y+b.h-5);
+    ctx.moveTo(b.x+b.w-5,b.y+5);ctx.lineTo(b.x+5,b.y+b.h-5);ctx.stroke();
+    ctx.fillStyle='#fff';ctx.font='900 14px sans-serif';ctx.textAlign='center';
+    ctx.fillText('📦 一起推',b.x+b.w/2,b.y-12);
+  }
+  // music notes
+  for(const n of G.notes){
+    if(n.got)continue;
+    const bob=Math.sin(t*3+(n.ph||0))*6;
+    ctx.fillStyle='rgba(255,217,77,0.35)';ellipse(n.x,n.y+bob,30,30);
+    ctx.font='40px sans-serif';ctx.textAlign='center';
+    ctx.fillText('🎵',n.x,n.y+14+bob);
+  }
+  if(G.notesDoor&&G.goal){
+    const dx0=G.goal.zoneL-6,locked=notesGotCount()<G.notes.length;
+    ctx.fillStyle=locked?'#5b4a7d':'rgba(91,74,125,0.25)';
+    rr(dx0,G.goal.y-190,26,190,7);ctx.fill();
+    if(locked){ctx.font='32px sans-serif';ctx.textAlign='center';
+      ctx.fillText('🎵',dx0+13,G.goal.y-96)}
+  }
+  // gravity switches
+  for(const sw of G.gravSwitches){
+    const y=sw.ceil?sw.y:sw.y;
+    ctx.fillStyle=sw.cd>0?'#b9b3c9':'#9775fa';
+    ellipse(sw.x,y+(sw.ceil?4:-3),40,11);
+    ctx.fillStyle='#fff';ctx.font='900 15px sans-serif';ctx.textAlign='center';
+    ctx.fillText('🔄 踩我',sw.x,y+(sw.ceil?34:-26));
+  }
+  // fountains
+  for(const f of G.fountains){
+    ctx.fillStyle='#5aa7d8';ellipse(f.x,f.y-2,44,12);
+    ctx.fillStyle='rgba(140,220,255,0.30)';
+    rr(f.x-26,f.topY,52,f.y-f.topY,24);ctx.fill();
+    ctx.strokeStyle='rgba(190,240,255,0.8)';ctx.lineWidth=3.5;ctx.lineCap='round';
+    for(let i=0;i<5;i++){
+      const fx=f.x-20+i*10,off=((t*520+i*67)%(f.y-f.topY));
+      ctx.beginPath();ctx.moveTo(fx,f.y-off);ctx.lineTo(fx,f.y-off-34);ctx.stroke();
+    }
+    ctx.fillStyle='#fff';ctx.font='900 14px sans-serif';ctx.textAlign='center';
+    ctx.fillText('⛲ 站進來',f.x,f.y-24);
+  }
+  // size mushrooms + blocks
+  for(const sh of G.sizeShrooms){
+    const sq=(sh.squash||0)*0.4,big=sh.big,R=big?46:30;
+    ctx.fillStyle='#fff3e0';rr(sh.x-11,sh.y-24,22,24,8);ctx.fill();
+    ctx.fillStyle=big?'#ff5d73':'#4dabf7';
+    ctx.beginPath();ctx.ellipse(sh.x,sh.y-26+sq*12,R,R*0.58-sq*10,0,Math.PI,0);
+    ctx.closePath();ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,0.92)';
+    ellipse(sh.x-R*0.4,sh.y-38,R*0.16,R*0.11);ellipse(sh.x+R*0.3,sh.y-46,R*0.19,R*0.13);
+    ctx.fillStyle='#fff';ctx.font='900 14px sans-serif';ctx.textAlign='center';
+    ctx.fillText(big?'🍄 變大':'🍄 變小',sh.x,sh.y-R-34);
+  }
+  for(const bl of G.blocks){
+    if(bl.broken)continue;
+    ctx.fillStyle=bl.cracked?'#9a8a7a':'#6d6a80';
+    rr(bl.x,bl.y,bl.w,bl.h,6);ctx.fill();
+    ctx.strokeStyle='rgba(0,0,0,0.3)';ctx.lineWidth=3;rr(bl.x,bl.y,bl.w,bl.h,6);ctx.stroke();
+    if(bl.cracked){
+      ctx.strokeStyle='rgba(40,30,20,0.75)';ctx.lineWidth=3;ctx.lineCap='round';
+      ctx.beginPath();
+      ctx.moveTo(bl.x+8,bl.y+26);ctx.lineTo(bl.x+bl.w/2,bl.y+bl.h*0.4);
+      ctx.lineTo(bl.x+10,bl.y+bl.h*0.66);ctx.moveTo(bl.x+bl.w/2,bl.y+bl.h*0.4);
+      ctx.lineTo(bl.x+bl.w-8,bl.y+bl.h*0.6);ctx.stroke();
+      ctx.fillStyle='#fff';ctx.font='900 13px sans-serif';ctx.textAlign='center';
+      ctx.fillText('裂開的',bl.x+bl.w/2,bl.y-10);
+    }
+  }
+  // windmills
+  for(const wm of G.windmills){
+    ctx.fillStyle='#8a5a33';ctx.fillRect(wm.x-9,wm.y,18,190);
+    ctx.strokeStyle='#c98a4b';ctx.lineWidth=15;ctx.lineCap='round';
+    for(let i=0;i<4;i++){
+      const a=t*(Math.PI*2/wm.period)+wm.phase+i*Math.PI/2;
+      const tx=wm.x+Math.cos(a)*wm.len,ty=wm.y+Math.sin(a)*wm.len;
+      ctx.beginPath();ctx.moveTo(wm.x,wm.y);ctx.lineTo(tx,ty);ctx.stroke();
+      ctx.fillStyle='#ffe9a8';rr(tx-38,ty-8,76,16,8);ctx.fill();
+      ctx.strokeStyle='#c98a4b';ctx.lineWidth=3;rr(tx-38,ty-8,76,16,8);ctx.stroke();
+      ctx.strokeStyle='#c98a4b';ctx.lineWidth=15;
+    }
+    ctx.fillStyle='#e8506b';ellipse(wm.x,wm.y,24,24);
+    ctx.fillStyle='#fff';ctx.font='900 15px sans-serif';ctx.textAlign='center';
+    ctx.fillText('🎡',wm.x,wm.y+5);
+  }
   // meteors: warning shadow first, then the falling star
   for(const m of G.meteors){
     if(m.state==='warn'){
@@ -2611,7 +3584,9 @@ function drawRope(t){
   const stretch=Math.max(0,d-ROPE);
   const slack=clamp(1-d/ROPE,0,1);
   const sag=slack*86+6;
-  const mx=(ax+bx)/2,my=(ay+by)/2+sag;
+  const wFlut=windActive()?G.windState.dir*G.windState.strength:0;
+  const mx=(ax+bx)/2+wFlut*30+Math.sin(t*13)*9*Math.abs(wFlut),
+    my=(ay+by)/2+sag-Math.abs(wFlut)*16;
   ctx.lineCap='round';
   ctx.strokeStyle=taut?(stretch>46?'#ff2e63':'#e8506b'):'#a86a3d';
   ctx.lineWidth=taut?clamp(6.4-stretch*0.03,3.4,6.4):7;
@@ -2717,14 +3692,16 @@ function drawChar(p,t,kind){
   if(G.rescue&&(p===P1?1:2)===G.rescue.dangler)
     tilt+=Math.sin(t*9)*0.05-Math.max(0,p.heaveT)*0.35;
   if(G.state==='falling')tilt+=Math.sin(t*9+(p===P2?1.6:0))*0.32;
+  if(p.windLean)tilt+=p.windLean*0.13+Math.sin(t*17)*0.03*Math.abs(p.windLean);
   const sq=clamp(p.squash,-0.55,0.55);
   let sx=(1+sq*0.5),sy=(1-sq*0.55)+breathe;
   if(pose==='jump'){const st=clamp(-p.vy/5200,0,0.13);sy+=st;sx-=st*0.55}
   if(pose==='fall'){const st=clamp(p.vy/9000,0,0.09);sy+=st;sx-=st*0.4}
   if(run){const c=Math.sin(t*15)*0.035;sy+=c;sx-=c*0.7}
-  ctx.save();ctx.translate(cx(p),feet(p)-bob);
+  const flipped=(p.grav||1)<0;
+  ctx.save();ctx.translate(cx(p),flipped?p.y+bob:feet(p)-bob);
   ctx.rotate(tilt);
-  ctx.scale(sx*p.face,sy);
+  ctx.scale(sx*p.face*(p.sizeMul||1),sy*(p.sizeMul||1)*(flipped?-1:1));
   const img=SPRITES[kind][pose];
   if(img&&img.complete&&img.naturalWidth){
     // sprites embedded at source resolution; SPRITE_BASE is each
@@ -2743,6 +3720,12 @@ function drawChar(p,t,kind){
     ctx.fillStyle='rgba(255,150,175,0.8)';ellipse(-15,-28,5.4,3.6);ellipse(16,-28,5.4,3.6);
   }
   ctx.restore();
+  if(p.bubble){
+    ctx.strokeStyle='rgba(150,225,255,0.95)';ctx.lineWidth=4;
+    ctx.fillStyle='rgba(180,235,255,0.16)';
+    ctx.beginPath();ctx.arc(cx(p),cy(p),54,0,6.283);ctx.fill();ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,0.85)';ellipse(cx(p)-20,cy(p)-26,14,8);
+  }
 }
 function charLabel(who){ // who: 1 or 2 -> label text above character
   const ch=CHARS[who===1?G.char1:G.char2];
@@ -2801,6 +3784,35 @@ function drawRain(t){
   }
   ctx.stroke();ctx.restore();
 }
+function drawWindFx(t){
+  // leaves/petals streaking past (world space, drawn inside camera)
+  for(const q of G.windParts){
+    ctx.save();ctx.translate(q.x,q.y);ctx.rotate(q.rot);
+    ctx.globalAlpha=clamp(1-q.t/q.life,0,1)*0.95;
+    ctx.fillStyle=q.col;ellipse(0,0,q.r*1.7,q.r*0.75);
+    ctx.restore();
+  }
+  ctx.globalAlpha=1;
+}
+function drawWindPrompt(t){
+  const wp=G.windPrompt;
+  if(!wp||wp.t<=0||G.state!=='play')return;
+  ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);
+  const age=1.35-wp.t;
+  const sc=age<0.16?0.6+(age/0.16)*0.57:age<0.34?1.17-((age-0.16)/0.18)*0.17:1;
+  const alpha=wp.t<0.35?Math.max(0,wp.t/0.35):Math.min(1,age/0.07);
+  ctx.globalAlpha=alpha;
+  ctx.translate(VW/2,VH<380?64:84);ctx.scale(sc,sc);
+  ctx.rotate(Math.sin(Math.min(1,age/0.34)*Math.PI)*-0.035);
+  ctx.font='900 '+(VH<380?24:30)+'px ui-rounded,"PingFang TC","Microsoft JhengHei",sans-serif';
+  const w=ctx.measureText(wp.text).width+44;
+  ctx.fillStyle=wp.kind==='tail'?'#ffe9a8':wp.kind==='head'?'#ffd9d2':'#fff7e8';
+  rr(-w/2,-27,w,54,27);ctx.fill();
+  ctx.strokeStyle='#8a5a33';ctx.lineWidth=3.5;rr(-w/2,-27,w,54,27);ctx.stroke();
+  ctx.fillStyle='#5b3a1e';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(wp.text,0,2);
+  ctx.restore();
+}
 function render(t){
   ctx.setTransform(DPR,0,0,DPR,0,0);
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
@@ -2819,6 +3831,7 @@ function render(t){
     drawLabel(P2,charLabel(2),CHARS[G.char2].col,G.char2);
   }
   drawBubble(t);
+  drawWindFx(t);
   for(const p of G.particles){
     ctx.globalAlpha=clamp(1-p.t/p.life,0,1);ctx.fillStyle=p.col;
     if(p.rect){ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot||0);
@@ -2828,18 +3841,24 @@ function render(t){
   ctx.globalAlpha=1;
   ctx.restore();
   drawRain(t);
+  drawWindPrompt(t);
 }
 
 /* ================= UI flow ================= */
 function updateHUD(){
   $('hudLevel').innerHTML='第 '+G.level+' 關 <small>'+
     (G.special?SPECIAL[G.special].label:G.theme.name)+
-    (G.weather?' '+WEATHER[G.weather].label:'')+(G.dark?' 🌑':'')+'</small>';
+    (G.weather?' '+WEATHER[G.weather].label:'')+(G.dark?' 🌑':'')+
+    (G.mechanics.length?' '+G.mechanics.map(m=>MECH_ICON[m]||'').join(''):'')+'</small>';
   $('hudStars').textContent='⭐ '+G.starsGot+'/'+G.starsTotal;
   $('hudFalls').textContent='💦 '+G.falls;
   const hk=$('hudKey');
   if(G.keyDoor){hk.classList.remove('hidden');
     hk.textContent=G.key&&G.key.got?'🔑 拿到啦':'🔑 還沒拿'}
+  else if(G.notesDoor){hk.classList.remove('hidden');
+    hk.textContent='🎵 '+notesGotCount()+'/'+G.notes.length}
+  else if((G.gravDir||1)<0){hk.classList.remove('hidden');
+    hk.textContent='🔄 重力倒過來啦 ↑'}
   else hk.classList.add('hidden');
 }
 function setMuted(m){AudioSys.unlock();AudioSys.setMuted(m);
@@ -2943,7 +3962,12 @@ function beginLevel(mode,level,opts){
   else{
     const parts=[];
     if(G.special)parts.push(SPECIAL[G.special].intro);
-    if(G.mechanics.length)parts.push(G.mechanics.map(m=>MECH[m].intro).join(' '));
+    if(G.mechanics.length)parts.push('這一關有：'+
+      G.mechanics.map(m=>(MECH_ICON[m]||'')+MECH[m].label).join('・')+'。');
+    for(const nm of (G.newMechs||[]))parts.push(MECH[nm].intro);
+    if(!(G.newMechs||[]).length&&G.mechanics.includes('wind'))parts.push('💨 風會一陣一陣的：順風快走快走，逆風大陣風站穩等一下再衝。');
+    if(G.combo)parts.push('還有組合機關：'+(MECH_ICON[G.combo[0]]||'')+MECH[G.combo[0]].label+
+      '＋'+(MECH_ICON[G.combo[1]]||'')+MECH[G.combo[1]].label+'，小心配合喔！');
     if(G.weather)parts.push(WEATHER[G.weather].intro);
     if(G.dark&&!G.mechanics.includes('dark'))parts.push(MECH.dark.intro);
     text=parts.length?parts.join(' ')
@@ -3859,6 +4883,16 @@ function sendSnapshot(){
       sl.anchored||0]),
     meteors:G.meteors.map(m=>[Math.round(m.x),Math.round(m.y),
       Math.round(m.gy),m.state==='warn'?0:1]),
+    wind:G.windState?[G.windState.phase,Math.round(G.windState.t*100)/100,
+      G.windState.dir,Math.round(G.windState.strength*100)/100,
+      G.windState.scale,G.windState.seq]:null,
+    boxes:G.boxes.map(b=>[Math.round(b.x),Math.round(b.y)]),
+    notes:G.notes.map(n=>n.got?1:0).join(''),
+    grav:G.gravDir||1,
+    sizes:[P1.sizeMul,P2.sizeMul],bubbles:[P1.bubble?1:0,P2.bubble?1:0],
+    blocks:G.blocks.map(b=>b.broken?1:0).join(''),
+    clouds:G.platforms.filter(q=>q.type==='cloud')
+      .map(q=>[q.solidNow?1:0,Math.round(q.alpha*100)/100,Math.round(q.y)]),
     p1:pack(P1),p2:pack(P2)});
 }
 function applySnapshot(snap){
@@ -3881,6 +4915,33 @@ function applySnapshot(snap){
   }
   if(snap.bird&&G.bird){G.bird.x=snap.bird[0];G.bird.y=snap.bird[1];
     G.bird.flap+=0.35}
+  if(snap.wind){
+    const prevSeq=G.windState?G.windState.seq:-1;
+    G.windState={phase:snap.wind[0],t:snap.wind[1],dir:snap.wind[2],
+      strength:snap.wind[3],scale:snap.wind[4],seq:snap.wind[5]};
+    G.windDir=snap.wind[2];
+    if(snap.wind[5]!==prevSeq&&G.state==='play'){
+      if(snap.wind[0]==='warn')windPromptShow('風要來了！💨','warn');
+      else if(snap.wind[0]==='gust')
+        windPromptShow(snap.wind[2]>0?'快走快走！💨':'逆風！站穩頂住！💨',
+          snap.wind[2]>0?'tail':'head');
+    }
+  }
+  if(snap.boxes)snap.boxes.forEach((v,i)=>{const b=G.boxes[i];
+    if(b){b.x=v[0];b.y=v[1]}});
+  if(typeof snap.notes==='string')snap.notes.split('').forEach((v,i)=>{
+    if(G.notes[i]){const was=G.notes[i].got;G.notes[i].got=v==='1';
+      if(!was&&G.notes[i].got)AudioSys.noteTone(notesGotCount()-1)}});
+  if(snap.grav&&(snap.grav!==(G.gravDir||1))){G.gravDir=snap.grav;
+    AudioSys.gravFlip();updateHUD()}
+  if(snap.sizes){setPlayerSize(P1,snap.sizes[0]);setPlayerSize(P2,snap.sizes[1]);
+    P1.sizeT=99;P2.sizeT=99}
+  if(snap.bubbles){P1.bubble=!!snap.bubbles[0];P2.bubble=!!snap.bubbles[1]}
+  if(typeof snap.blocks==='string')snap.blocks.split('').forEach((v,i)=>{
+    if(G.blocks[i])G.blocks[i].broken=v==='1'});
+  if(snap.clouds){const cls=G.platforms.filter(q=>q.type==='cloud');
+    snap.clouds.forEach((v,i)=>{const q=cls[i];
+      if(q){q.solidNow=!!v[0];q.alpha=v[1];q.y=v[2]}})}
   if('weather' in snap)G.weather=snap.weather;
   if('dark' in snap)G.dark=!!snap.dark;
   if('special' in snap)G.special=snap.special;
@@ -3986,9 +5047,11 @@ function updateGuest(dt){
     G.time=lerp(a.time,b.time,Math.min(f,1))+(renderAt>b._at?(renderAt-b._at)/1000:0);
   }
   updatePlatforms(dt);
+  updateWindVisual(dt);
   const mx=(cx(P1)+cx(P2))/2,my=(cy(P1)+cy(P2))/2;
   const sep=dist(cx(P1),cy(P1),cx(P2),cy(P2));
-  const zoom=targetZoom(VW,VH,sep,Math.abs(cy(P1)-cy(P2)));
+  let zoom=targetZoom(VW,VH,sep,Math.abs(cy(P1)-cy(P2)));
+  if(windActive())zoom*=1-0.07*G.windState.strength;
   const k=1-Math.pow(0.0015,dt);
   G.cam.x=lerp(G.cam.x,mx+55,k);G.cam.y=lerp(G.cam.y,my-25,k);
   G.cam.zoom=lerp(G.cam.zoom,zoom,1-Math.pow(0.01,dt));
@@ -4101,6 +5164,15 @@ window.__TP={G,Net,Sel,CHARS,CHAR_KEYS,normChar,openSelect,openOnline,startHost,
     key:G.key?{got:G.key.got,carrier:G.key.carrier,x:Math.round(G.key.x),y:Math.round(G.key.y)}:null,
     bird:G.bird?{x:Math.round(G.bird.x),y:Math.round(G.bird.y)}:null,
     slings:G.slings.length,portals:G.portals.length,shrooms:G.shrooms.length,
+    combo:G.combo||null,newMech:G.newMech||null,props:G.props.length,
+    wind:G.windState?{phase:G.windState.phase,dir:G.windState.dir,
+      strength:+G.windState.strength.toFixed(2),scale:G.windState.scale}:null,
+    winds:G.winds.length,swings:G.swings.length,boxes:G.boxes.length,
+    notes:G.notes.length,notesGot:notesGotCount(),gravDir:G.gravDir||1,
+    fountains:G.fountains.length,windmills:G.windmills.length,
+    blocks:G.blocks.length,sizeShrooms:G.sizeShrooms.length,
+    clouds:G.platforms.filter(q=>q.type==='cloud').length,
+    bubbleZone:!!G.bubbleZone,magnets:G.magnets.length,
     platforms:G.platforms.length,endX:Math.round(G.levelEndX),stars:G.starsTotal,
     state:G.state,falls:G.falls,checkpointOn:G.checkpointOn,
     p1:{x:Math.round(cx(P1)),y:Math.round(cy(P1))},p2:{x:Math.round(cx(P2)),y:Math.round(cy(P2))}})};
