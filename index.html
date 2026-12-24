@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>繩命共同體｜雙人綁繩跑酷</title>
-<!-- tied-parkour v7 big crisp characters + visualViewport DPR sync + sharpened sprites --><style>
+<!-- tied-parkour v8 resume save + fixed room code + separate room slots per friend --><style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#2b2140;
     font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
@@ -139,6 +139,40 @@
   .lvPickRow{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px}
   .bigBtn:disabled{opacity:.45;box-shadow:none}
   .whoLine{display:flex;justify-content:center;gap:12px;margin-top:8px;font-size:14.5px;font-weight:900;color:#4a2b6b;flex-wrap:wrap}
+  /* resume-save picker + fixed room code */
+  #resumeBox{margin-top:10px;background:#eafaf0;border:2px solid #9fe3bb;border-radius:16px;padding:9px 10px}
+  #resumeBox .resumeBtns{display:flex;gap:8px}
+  #resumeBox button{flex:1;padding:11px 8px;border-radius:13px;font-size:15.5px;font-weight:900;
+    background:#fff;color:#5b3a7d;border:3px solid #d9c8f2;line-height:1.3}
+  #resumeBox button.sel{border-color:#22a866;background:#d9f7e6;color:#14663c;box-shadow:0 4px 0 rgba(34,168,102,.35)}
+  #resumeInfo{margin:2px 0;font-size:15.5px;font-weight:900;color:#14663c;line-height:1.45}
+  .smallGhost{margin-top:7px;padding:7px 14px;border-radius:999px;background:#efe7f7;color:#5b3a7d;
+    font-size:13.5px;font-weight:900;box-shadow:0 3px 0 rgba(90,50,130,.18)}
+  .smallGhost:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(90,50,130,.18)}
+  .smallGhost:disabled{opacity:.45}
+  /* room slots: one per friend, records fully separate */
+  .roomCard{display:flex;align-items:center;gap:10px;text-align:left;background:#faf6ff;
+    border:3px solid #e3d5f7;border-radius:18px;padding:10px 12px;margin-top:9px}
+  .roomCard .roomMain{flex:1;min-width:0}
+  .roomName{font-size:18px;font-weight:900;color:#4a2b6b;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .roomMeta{font-size:13.5px;font-weight:700;color:#7a5c94;line-height:1.45;margin-top:1px}
+  .roomCard .hostBtn{flex:none;padding:13px 16px;border-radius:14px;font-size:16.5px;font-weight:900;
+    color:#fff;background:linear-gradient(180deg,#b07fe8,#7d4fc9);box-shadow:0 4px 0 rgba(0,0,0,.18)}
+  .roomCard .hostBtn:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.18)}
+  .roomTools{display:flex;gap:6px;margin-top:5px}
+  .roomTools button{padding:4px 11px;border-radius:999px;background:#efe7f7;color:#5b3a7d;
+    font-size:12.5px;font-weight:900}
+  .roomTools button.delArm{background:#ffe1e6;color:#c22a44}
+  .roomNameInput{width:100%;padding:7px 10px;border-radius:10px;border:2px solid #b07fe8;
+    font-size:17px;font-weight:900;color:#4a2b6b;font-family:inherit;outline:none}
+  #roomNameLine{margin:2px 0 0;font-size:16px;font-weight:900;color:#4a2b6b}
+  .recentCard{display:flex;align-items:center;gap:8px;text-align:left;background:#f2f8ff;
+    border:2px solid #cfe4fb;border-radius:15px;padding:8px 11px;margin-top:7px}
+  .recentCard .roomMain{flex:1;min-width:0}
+  .recentCard button{flex:none;padding:9px 12px;border-radius:11px;font-size:14px;font-weight:900;
+    color:#fff;background:linear-gradient(180deg,#5aa7ff,#2f7df0)}
+  .recentCard button.alt{background:#efe7f7;color:#5b3a7d}
   @media (max-height:900px){
     #lobbyWho,.lobbyHint{display:none}
     .whoLine{display:none}
@@ -216,6 +250,25 @@
     #selectScreen .charBtn img{height:48px}
     #selectScreen .charGrid{margin-top:5px}
   }
+  @media (max-height:700px){
+    #onlineScreen .charBtn img{height:min(42px,7dvh)}
+    #netLobby .netStatus{font-size:14px;margin-top:5px}
+    #netLobby .roomCode{font-size:25px;padding:2px 8px 2px 16px}
+    #netLobby .linkRow{margin-top:5px}
+    #netLobby .linkRow input{padding:7px 10px}
+    #netLobby .linkRow button{padding:7px 13px}
+    #hostLevelRow .lvBtn{width:36px;height:36px}
+    #roomNameLine{font-size:15px}
+    #resumeBox{margin-top:6px;padding:6px 8px}
+    #resumeBox button{padding:7px 6px;font-size:13.5px}
+    #resumeInfo{font-size:13.5px}
+    #fixedCodeNote{display:none}
+    .roomCard{padding:7px 10px;margin-top:7px}
+    .roomName{font-size:16px}
+    .roomMeta{font-size:12.5px}
+    .roomCard .hostBtn{padding:10px 13px;font-size:15px}
+    .smallGhost{margin-top:4px;padding:4px 11px;font-size:12px}
+  }
   /* very short landscape (iOS Safari bars visible): compact lobby fits */
   @media (orientation:landscape) and (max-height:340px){
     .panel{padding:6px 14px}
@@ -238,6 +291,16 @@
     .stickyFoot .bigBtn{padding:8px 14px;font-size:16px}
     #selectScreen .charBtn img{height:36px}
     #selectScreen .charBtn{padding:2px 1px;font-size:12px;border-radius:12px}
+    /* resume picker + room identity must stay visible on short screens */
+    #roomNameLine{font-size:13px;margin:0}
+    #hostCodeBox .roomCode{display:none} /* code already in the room line */
+    #netLobby #netStatus{display:none}
+    #hostLevelBox{display:none !important}
+    #resumeBox{margin-top:4px;padding:4px 6px}
+    #resumeBox button{padding:5px 4px;font-size:12.5px}
+    #resumeInfo{font-size:12.5px}
+    .smallGhost{padding:2px 9px;font-size:11px;margin-top:3px}
+    #onlineScreen .charBtn img{height:24px}
     #selectScreen .charBtn .tag{font-size:10.5px;min-height:12px}
     #selectScreen .charGrid{gap:5px;margin-top:4px}
     #selectSub{display:none}
@@ -330,22 +393,38 @@
   <div class="panel panelHeaded">
     <div class="panelHead"><button class="backBtn" id="btnOnlineBack">← 返回</button><h2 class="cardTitle">🌐 跟朋友連線玩</h2><span class="headSpacer"></span></div>
     <div id="netMenu">
-      <p class="cardSub">一個人開房間，另一個人輸入房間碼加入，兩支手機就會連在一起啦。</p>
-      <button class="bigBtn btnPurple" id="btnHost">🏠 我來開房間</button>
-      <p class="ctrlLine" style="margin-top:14px"><b>朋友已經開好房間了？</b>輸入他給你的 6 碼房間碼：</p>
+      <p class="cardSub">每個房間的紀錄分開存，跟不同朋友玩就開不同房間，不會互相蓋掉。</p>
+      <p class="ctrlLine" style="margin-top:10px"><b>🏠 我的房間</b>（房間碼固定，朋友用同一個連結就能回來）</p>
+      <div id="roomList"></div>
+      <button class="bigBtn btnGhost" id="btnAddRoom">＋ 新增房間（給另一位朋友）</button>
+      <p class="ctrlLine" style="margin-top:16px"><b>朋友已經開好房間了？</b>輸入他給你的 6 碼房間碼：</p>
       <input class="codeInput" id="joinCode" maxlength="6" placeholder="ABC123" autocomplete="off" autocapitalize="characters">
       <button class="bigBtn btnBlue" id="btnJoin">🚪 加入房間</button>
+      <div id="recentBox" class="hidden">
+        <p class="ctrlLine" style="margin-top:14px"><b>最近加入過的房間</b></p>
+        <div id="recentList"></div>
+      </div>
       <p class="netStatus hidden" id="netMenuStatus"></p>
     </div>
     <div id="netLobby" class="hidden">
       <div class="lobbyLeft">
+        <p id="roomNameLine"></p>
         <p class="cardSub" id="lobbyWho"></p>
         <div id="hostCodeBox" class="hidden">
           <div class="roomCode" id="roomCodeText">------</div>
           <p class="ctrlLine lobbyHint">把房間碼唸給朋友，或把邀請連結傳給他：</p>
           <div class="linkRow"><input id="inviteLink" readonly><button id="btnCopyLink">複製連結</button></div>
+          <p class="ctrlLine" id="fixedCodeNote">這是你的固定房間碼，下次開房間還是同一組，朋友用同一個連結就能回來。</p>
+          <button class="smallGhost" id="btnNewCode">換新房間碼</button>
         </div>
         <p class="netStatus" id="netStatus">連線中…</p>
+        <div id="resumeBox" class="hidden">
+          <p id="resumeInfo" class="hidden"></p>
+          <div class="resumeBtns" id="resumeBtns">
+            <button id="btnResumeOpt">▶ 繼續上次</button>
+            <button id="btnFreshOpt">🆕 重新開始</button>
+          </div>
+        </div>
         <div id="hostLevelBox" class="hidden">
           <p class="ctrlLine" style="margin-top:10px"><b>從哪一關開始？</b></p>
           <div class="lvPickRow" id="hostLevelRow"></div>
@@ -405,6 +484,177 @@ const SAVE_KEY='tiedParkourSaveV1';
 let save={highest:1,stars:0,muted:false}; // save.char set only when player picks
 try{const s=JSON.parse(localStorage.getItem(SAVE_KEY));if(s&&typeof s==='object')save=Object.assign(save,s)}catch(e){}
 function persist(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(save))}catch(e){}}
+/* ---- resume save: leave and come back, continue at the checkpoint ----
+   One snapshot of the current online/AI session, kept in localStorage.
+   Host writes the authoritative state; the guest mirrors it from
+   snapshots, so either phone can host the resume later. Paired with
+   the fixed room code, reopening feels like returning to "their room". */
+const SESSION_KEY='tiedParkourSessionV1';
+const MY_ROOM_KEY='tiedParkourMyRoomV1';    // host: my fixed room code
+const LAST_ROOM_KEY='tiedParkourLastRoomV1';// guest: last code I joined
+function validateSession(o){
+  try{
+    if(!o||typeof o!=='object')return null;
+    if(o.mode!=='online'&&o.mode!=='ai')return null;
+    if(!Number.isInteger(o.level)||o.level<1||o.level>999)return null;
+    if(o.seed!==null&&o.seed!==undefined&&!Number.isFinite(o.seed))return null;
+    const char1=normChar(o.char1),char2=normChar(o.char2);
+    if(!char1||!char2||char1===char2)return null;
+    if(typeof o.stars!=='string'||!/^[01]*$/.test(o.stars))o.stars='';
+    o.char1=char1;o.char2=char2;
+    o.myChar=normChar(o.myChar)||char1;
+    if(o.myChar!==char1&&o.myChar!==char2)o.myChar=char1;
+    o.checkpointOn=!!o.checkpointOn;o.gate=!!o.gate;
+    o.falls=Math.max(0,Math.floor(+o.falls||0));
+    o.time=Math.max(0,+o.time||0);
+    o.seed=(o.seed===undefined?null:o.seed);
+    return o;
+  }catch(e){return null}
+}
+/* AI-mode session lives under SESSION_KEY; online sessions live inside
+   per-friend room slots (below) so playing with someone else can never
+   overwrite the record with 餅乾. */
+function loadSession(){
+  try{
+    const o=validateSession(JSON.parse(localStorage.getItem(SESSION_KEY)));
+    return o&&o.mode==='ai'?o:null;
+  }catch(e){return null}
+}
+const ROOMS_KEY='tiedParkourRoomsV1';
+const GUEST_ROOMS_KEY='tiedParkourGuestRoomsV1';
+function loadRoomsData(){
+  try{
+    const d=JSON.parse(localStorage.getItem(ROOMS_KEY));
+    if(!d||!Array.isArray(d.rooms)||!d.rooms.length)return null;
+    d.rooms=d.rooms.filter(r=>r&&typeof r==='object'&&r.id).map(r=>({
+      id:String(r.id),
+      name:(typeof r.name==='string'&&r.name.trim())?r.name.slice(0,24):'朋友的房間',
+      code:validRoomCode(r.code)?r.code:genRoomCode(),
+      session:(()=>{const v=validateSession(r.session);
+        return v&&v.mode==='online'?v:null})(),
+      lastPlayed:+r.lastPlayed||0,
+    }));
+    if(!d.rooms.length)return null;
+    if(!d.rooms.some(r=>r.id===d.activeId))d.activeId=d.rooms[0].id;
+    return d;
+  }catch(e){return null}
+}
+function saveRoomsData(d){
+  try{localStorage.setItem(ROOMS_KEY,JSON.stringify(d))}catch(e){}
+}
+/* First run / migration: the existing fixed code + resume save become
+   the first room slot, 「餅乾的房間」. Highest-level progress (save)
+   is untouched. */
+function ensureRooms(){
+  let d=loadRoomsData();
+  if(d)return d;
+  let code=null,legacy=null;
+  try{code=localStorage.getItem(MY_ROOM_KEY)}catch(e){}
+  try{legacy=validateSession(JSON.parse(localStorage.getItem(SESSION_KEY)))}catch(e){}
+  if(legacy&&legacy.mode!=='online')legacy=null;
+  const room={id:'r'+Date.now().toString(36),
+    name:'餅乾的房間',
+    code:validRoomCode(code)?code:genRoomCode(),
+    session:legacy,
+    lastPlayed:legacy?(legacy.savedAt||Date.now()):0};
+  d={activeId:room.id,rooms:[room]};
+  saveRoomsData(d);
+  if(legacy){try{localStorage.removeItem(SESSION_KEY)}catch(e){}}
+  return d;
+}
+function getRoom(id){
+  const d=ensureRooms();
+  return d.rooms.find(r=>r.id===id)||d.rooms[0];
+}
+function updateRoom(id,fn){
+  const d=ensureRooms();
+  const room=d.rooms.find(r=>r.id===id);
+  if(!room)return null;
+  fn(room);saveRoomsData(d);return room;
+}
+function loadGuestRooms(){
+  try{
+    const g=JSON.parse(localStorage.getItem(GUEST_ROOMS_KEY));
+    if(!g||typeof g!=='object')return {};
+    for(const code of Object.keys(g)){
+      if(!validRoomCode(code)){delete g[code];continue}
+      const e=g[code]||{};
+      const v=validateSession(e.session);
+      g[code]={code,name:typeof e.name==='string'?e.name.slice(0,24):'',
+        session:v&&v.mode==='online'?v:null,lastPlayed:+e.lastPlayed||0};
+    }
+    return g;
+  }catch(e){return {}}
+}
+function saveGuestRooms(g){
+  try{localStorage.setItem(GUEST_ROOMS_KEY,JSON.stringify(g))}catch(e){}
+}
+function uniqueRoomCode(){
+  const used=new Set(ensureRooms().rooms.map(r=>r.code));
+  Object.keys(loadGuestRooms()).forEach(c=>used.add(c));
+  let c=genRoomCode();
+  while(used.has(c))c=genRoomCode();
+  return c;
+}
+function writeSession(o){
+  if(!o)return;
+  if(o.mode==='ai'){
+    try{localStorage.setItem(SESSION_KEY,JSON.stringify(o))}catch(e){}
+    return;
+  }
+  /* online: write ONLY to the room this session belongs to */
+  if(typeof Net==='undefined')return;
+  if(Net.role==='host'&&Net.roomId){
+    updateRoom(Net.roomId,room=>{
+      room.session=o;room.lastPlayed=Date.now();
+    });
+    Net.resumeSave=o;
+  }else if(Net.role==='guest'&&Net.code){
+    const g=loadGuestRooms();
+    const prev=g[Net.code]||{};
+    g[Net.code]={code:Net.code,name:Net.roomName||prev.name||'',
+      session:o,lastPlayed:Date.now()};
+    saveGuestRooms(g);
+  }
+}
+function myCharNow(){
+  return G.mode==='online'?(Net.role==='guest'?G.char2:G.char1):G.char1;
+}
+function snapshotSession(){
+  return {v:1,mode:G.mode,level:G.level,seed:G.levelSeedSalt,
+    checkpointOn:!!G.checkpointOn,
+    stars:G.stars.map(st=>st.got?'1':'0').join(''),
+    falls:G.falls,time:Math.round(G.time*10)/10,
+    char1:G.char1,char2:G.char2,myChar:myCharNow(),
+    gate:!!(G.gate&&G.gate.latched),savedAt:Date.now()};
+}
+/* Save only once a session is actually playing, so browsing the lobby
+   or a fresh level intro never destroys the resume point. The guest
+   additionally waits for a host snapshot (snapSeen) so a reconnect
+   reset cannot overwrite its mirror with zeros. */
+function saveSession(force){
+  if(!G.sessionActive)return;
+  if(G.mode!=='online'&&G.mode!=='ai')return;
+  if(G.mode==='online'&&Net.role==='guest'&&!Net.snapSeen&&!force)return;
+  writeSession(snapshotSession());
+}
+/* On clear, advance the snapshot to the next level's start (with the
+   seed that level will use), then freeze saving until play resumes. */
+function advanceSessionAfterClear(){
+  if(!G.sessionActive)return;
+  if(G.mode!=='online'&&G.mode!=='ai')return;
+  const guest=G.mode==='online'&&Net.role==='guest';
+  G.nextSeed=guest?null:((Math.random()*1e9)|0);
+  writeSession({v:1,mode:G.mode,level:G.level+1,seed:G.nextSeed,
+    checkpointOn:false,stars:'',falls:0,time:0,
+    char1:G.char1,char2:G.char2,myChar:myCharNow(),gate:false,
+    savedAt:Date.now()});
+  G.sessionActive=false;
+}
+addEventListener('pagehide',()=>saveSession());
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden')saveSession();
+});
 
 /* ================= audio ================= */
 const AudioSys={
@@ -494,7 +744,7 @@ const G={
   falls:0,starsGot:0,starsTotal:0,time:0,fallTimer:0,shake:0,clearTimer:0,
   cam:{x:200,y:300,zoom:1},particles:[],bubble:{text:'',t:0},toastT:0,
   levelSeedSalt:(Math.random()*1e9)|0,goalHintT:0,plateHintT:0,creakT:0,
-  char1:'candy',char2:'cookie',
+  char1:'candy',char2:'cookie',sessionActive:false,nextSeed:null,
 };
 function makePlayer(kind,x,y){return{kind,x,y,w:36,h:42,vx:0,vy:0,face:1,grounded:false,standing:null,
   coyote:0,jumpBuf:0,jumpHeld:false,jumpCut:false,squash:0,blink:Math.random()*3,stun:0,hurtCd:0,
@@ -884,7 +1134,7 @@ function sparkle(x,y){for(let i=0;i<10;i++){const a=Math.random()*6.28;
 
 function failTogether(reason){
   if(G.state!=='play')return;
-  G.falls++;updateHUD();
+  G.falls++;updateHUD();saveSession();
   if(reason==='fall'){
     G.state='falling';G.fallTimer=1.05;AudioSys.fall();G.shake=7;
     say('啊啊啊——一起掉下去啦！',1.4);
@@ -901,7 +1151,7 @@ function checkEvents(dt){
   for(const p of[P1,P2]){
     // stars
     for(const s of G.stars)if(!s.got&&dist(cx(p),cy(p),s.x,s.y)<46){
-      s.got=true;G.starsGot++;AudioSys.star();sparkle(s.x,s.y);updateHUD()}
+      s.got=true;G.starsGot++;AudioSys.star();sparkle(s.x,s.y);updateHUD();saveSession()}
     // spikes
     for(const s of G.spikes){
       if(cx(p)>s.x+8&&cx(p)<s.x+s.w-8&&feet(p)>s.y-16&&feet(p)<s.y+22&&p.vy>-260){
@@ -925,6 +1175,7 @@ function checkEvents(dt){
   const cf=G.checkpointFlag;
   if(cf&&!G.checkpointOn&&(cx(P1)>cf.x||cx(P2)>cf.x)){
     G.checkpointOn=true;G.checkpoint={x:cf.x+30,y:cf.y};
+    saveSession();
     AudioSys.checkpoint();toast('🚩 檢查點到啦！掉下去會從這裡重來');say('檢查點到啦，安心一點了',2);
     sparkle(cf.x,cf.y-70);
   }
@@ -938,7 +1189,7 @@ function checkEvents(dt){
       if(plate.pressed&&!was)AudioSys.plate();
     }
     if(pressedCount===2){
-      G.gate.latched=true;AudioSys.gate();toast('🔓 門開啦！一起過去吧');say('開了開了，快走！',2);
+      G.gate.latched=true;saveSession();AudioSys.gate();toast('🔓 門開啦！一起過去吧');say('開了開了，快走！',2);
     }else if(pressedCount===1){
       G.plateHintT-=dt;
       if(G.plateHintT<=0){toast('要兩個人同時各站一個圓圈喔');G.plateHintT=4}
@@ -1513,7 +1764,11 @@ document.querySelectorAll('.panel').forEach(p=>
 addEventListener('resize',()=>requestAnimationFrame(updateScrollCue));
 function refreshHome(){
   const cont=$('btnContinue');
-  if(save.highest>1){cont.classList.remove('hidden');
+  const sess=loadSession();
+  if(sess&&sess.mode==='ai'){cont.classList.remove('hidden');
+    cont.textContent='▶ 繼續第 '+sess.level+' 關'+
+      (sess.checkpointOn?'・檢查點':'')+'（跟奶茶玩）'}
+  else if(save.highest>1){cont.classList.remove('hidden');
     cont.textContent='▶ 繼續第 '+save.highest+' 關（跟奶茶玩）'}
   else cont.classList.add('hidden');
   const grid=$('levelGrid');grid.innerHTML='';
@@ -1549,14 +1804,40 @@ function beginLevel(mode,level,opts){
   if(opts.char1)G.char1=normChar(opts.char1)||G.char1;
   if(opts.char2)G.char2=normChar(opts.char2)||G.char2;
   if(G.char1===G.char2)G.char2=defaultPartner(G.char1);
-  if(opts.seed!==undefined)G.levelSeedSalt=opts.seed;
+  if(opts.seed!==undefined&&opts.seed!==null)G.levelSeedSalt=opts.seed;
   setTouchLayout();G.clearWinner=0;
-  genLevel(level);updateHUD();
+  genLevel(level);
+  /* resume: same seeded terrain, spawn at the saved checkpoint,
+     stars/falls/time/gate restored exactly as they were left */
+  const rs=opts.resume||null;
+  G.resuming=!!rs;G.sessionActive=false;
+  if(mode==='online'&&Net.role==='guest')Net.snapSeen=false;
+  if(rs){
+    if(rs.checkpointOn&&G.checkpointFlag){
+      G.checkpointOn=true;
+      G.checkpoint={x:G.checkpointFlag.x+30,y:G.checkpointFlag.y};
+    }
+    if(typeof rs.stars==='string'){
+      G.starsGot=0;
+      rs.stars.split('').forEach((v,i)=>{
+        if(G.stars[i]&&v==='1'){G.stars[i].got=true;G.starsGot++}});
+    }
+    G.falls=Math.max(0,Math.floor(+rs.falls||0));
+    G.time=Math.max(0,+rs.time||0);
+    if(rs.gate&&G.gate){G.gate.latched=true;G.gate.open=1}
+    respawn(true);
+  }
+  updateHUD();
   document.body.classList.add('playing');
   G.state='intro';
-  $('introTitle').textContent='第 '+level+' 關 · '+G.theme.name;
+  $('introTitle').textContent=G.resuming
+    ?'第 '+level+' 關，繼續出發！'
+    :'第 '+level+' 關 · '+G.theme.name;
   let text;
-  if(level===1)text=CHARS[G.char1].emoji+CHARS[G.char1].name+'和'+CHARS[G.char2].emoji+CHARS[G.char2].name+'被繩子綁在一起啦！從起點一起跑向終點，一個人先到就過關，繩子會把夥伴也拉過來慶祝。小心——一個掉下去，另一個也會被拖下去喔！';
+  if(G.resuming)text='回來啦！這一關還是上次那條路，'+
+    (rs&&rs.checkpointOn?'從檢查點接著跑，':'從起點接著跑，')+
+    '星星和掉下去的次數都幫你記著。一個人先到終點就過關喔！';
+  else if(level===1)text=CHARS[G.char1].emoji+CHARS[G.char1].name+'和'+CHARS[G.char2].emoji+CHARS[G.char2].name+'被繩子綁在一起啦！從起點一起跑向終點，一個人先到就過關，繩子會把夥伴也拉過來慶祝。小心——一個掉下去，另一個也會被拖下去喔！';
   else if(G.mechanics.length)text=G.mechanics.map(m=>MECH[m].intro).join(' ');
   else text='這一關換到「'+G.theme.name+'」啦，路也重新長過了，一起跑到終點吧！';
   if(mode==='2p')text+='（玩家1：A／D／W，玩家2：方向鍵）';
@@ -1566,21 +1847,24 @@ function beginLevel(mode,level,opts){
   if(mode==='online'&&Net.role==='guest'){goBtn.textContent='等房主出發…';goBtn.disabled=true}
   else{goBtn.textContent='出發！';goBtn.disabled=false}
   show('introCard');
-  if(opts.autoStart){show(null);G.state=opts.state||'play';return}
-  say(level===1?(mode==='ai'?'跟緊我喔，我們一起跑！':'一起跑到終點吧！'):'第 '+level+' 關，出發！',2.6);
+  if(opts.autoStart){show(null);G.state=opts.state||'play';G.sessionActive=true;return}
+  say(G.resuming?'回來啦，接著跑！':
+    level===1?(mode==='ai'?'跟緊我喔，我們一起跑！':'一起跑到終點吧！'):'第 '+level+' 關，出發！',2.6);
 }
 function startPlay(fromNet){
   if(G.state!=='intro')return;
   if(G.mode==='online'&&Net.role==='guest'&&!fromNet)return;
   AudioSys.unlock();AudioSys.click();
   show(null);G.state='play';
+  G.sessionActive=true;saveSession(true);
   if(G.mode==='online'&&Net.role==='host')Net.send({t:'start'});
 }
 function restartLevel(fromNet){
   AudioSys.unlock();
   if(G.mode==='online'&&Net.role==='guest'&&!fromNet){Net.send({t:'cmd',cmd:'restart'});toast('跟房主說了，馬上重來！');return}
   const lv=G.level;
-  genLevel(lv);updateHUD();show(null);
+  genLevel(lv);G.resuming=false;updateHUD();show(null);
+  G.sessionActive=true;saveSession(true);
   document.body.classList.add('playing');G.state='play';
   toast('第 '+lv+' 關，重新出發！');say('這次一定可以！',1.8);
   if(G.mode==='online'&&Net.role==='host')
@@ -1594,6 +1878,7 @@ function togglePause(fromNet){
 }
 function goHome(){
   if(G.mode==='online'&&Net.connected){netBackToLobby();return}
+  saveSession();G.sessionActive=false;
   G.state='home';document.body.classList.remove('playing');
   $('toast').classList.remove('show');
   if(CHARS[save.char]){G.char1=save.char;G.char2=save.char==='cookie'?'candy':'cookie'}
@@ -1613,7 +1898,7 @@ function levelClear(winner){
   say('我們超棒的！🎉',3);
   save.stars+=G.starsGot;
   if(G.level+1>save.highest)save.highest=G.level+1;
-  persist();
+  persist();advanceSessionAfterClear();
   $('clearStars').textContent='⭐ '+G.starsGot+'/'+G.starsTotal;
   $('clearFalls').textContent='💦 掉下去 '+G.falls+' 次';
   $('clearTime').textContent='⏱ '+Math.round(G.time)+' 秒';
@@ -1630,14 +1915,15 @@ function nextLevel(fromNet){
   if(G.state!=='clear')return;AudioSys.unlock();
   if(G.mode==='online'&&Net.role==='guest'&&!fromNet){Net.send({t:'cmd',cmd:'next'});toast('跟房主說了，下一關馬上來！');return}
   if(G.mode==='online'&&Net.role==='host'){
-    const seed=(Math.random()*1e9)|0;
+    const seed=(G.nextSeed!==null&&G.nextSeed!==undefined)?G.nextSeed:((Math.random()*1e9)|0);
     Net.send({t:'level',level:G.level+1,seed,char1:G.char1,char2:G.char2});
     beginLevel('online',G.level+1,{seed});return;
   }
-  beginLevel(G.mode,G.level+1);
+  beginLevel(G.mode,G.level+1,
+    (G.nextSeed!==null&&G.nextSeed!==undefined)?{seed:G.nextSeed}:{});
 }
 function replayLevel(fromNet){
-  AudioSys.unlock();
+  AudioSys.unlock();G.nextSeed=null;
   if(G.mode==='online'&&Net.role==='guest'&&!fromNet){Net.send({t:'cmd',cmd:'replay'});toast('跟房主說了，再玩一次！');return}
   if(G.mode==='online'&&Net.role==='host'){
     const seed=(Math.random()*1e9)|0;
@@ -1649,7 +1935,15 @@ function replayLevel(fromNet){
 
 $('btnAI').onclick=()=>{AudioSys.unlock();AudioSys.click();openSelect('ai',1)};
 $('btn2P').onclick=()=>{AudioSys.unlock();AudioSys.click();openSelect('2p',1)};
-$('btnContinue').onclick=()=>{AudioSys.unlock();AudioSys.click();openSelect('ai',save.highest)};
+$('btnContinue').onclick=()=>{
+  AudioSys.unlock();AudioSys.click();
+  const sess=loadSession();
+  if(sess&&sess.mode==='ai'){
+    openSelect('ai',sess.level);
+    Sel.resume=sess;Sel.pick1=sess.myChar||sess.char1;
+    Sel.pick2=defaultPartner(Sel.pick1);renderSelect();
+  }else openSelect('ai',save.highest);
+};
 $('btnGo').onclick=()=>startPlay();
 $('btnNext').onclick=()=>nextLevel();
 $('btnReplay').onclick=()=>replayLevel();
@@ -1666,7 +1960,7 @@ addEventListener('pointerdown',()=>AudioSys.unlock(),{once:true});
 
 
 /* ================= character select (ai / same-device) ================= */
-const Sel={mode:'ai',level:1,step:1,pick1:'candy',pick2:'cookie'};
+const Sel={mode:'ai',level:1,step:1,pick1:'candy',pick2:'cookie',resume:null};
 function defaultPartner(mine){return mine==='cookie'?'candy':'cookie'}
 function renderCharGrid(el,mine,theirs,onPick,mineTag,theirsTag,theirsLocked){
   el.innerHTML='';
@@ -1684,7 +1978,7 @@ function renderCharGrid(el,mine,theirs,onPick,mineTag,theirsTag,theirsLocked){
   }
 }
 function openSelect(mode,level){
-  Sel.mode=mode;Sel.level=level;Sel.step=1;
+  Sel.mode=mode;Sel.level=level;Sel.step=1;Sel.resume=null;
   Sel.pick1=CHARS[save.char]?save.char:'candy';
   Sel.pick2=defaultPartner(Sel.pick1);
   document.body.classList.remove('playing');
@@ -1694,7 +1988,9 @@ function renderSelect(){
   const grid=$('selectGrid');
   if(Sel.mode==='ai'){
     $('selectTitle').textContent='選你的角色';
-    $('selectSub').innerHTML='你預設是🍬糖果，想換一隻也可以。<br>奶茶會選另一隻陪你跑。';
+    $('selectSub').innerHTML=Sel.resume
+      ?'繼續上次：第 '+Sel.resume.level+' 關'+(Sel.resume.checkpointOn?'・檢查點':'')+'，角色可以換，不影響進度。'
+      :'你預設是🍬糖果，想換一隻也可以。<br>奶茶會選另一隻陪你跑。';
     renderCharGrid(grid,Sel.pick1,defaultPartner(Sel.pick1),k=>{
       Sel.pick1=k;save.char=k;persist();renderSelect();
     },'你選的','奶茶的',false);
@@ -1721,6 +2017,11 @@ $('btnSelectGo').onclick=()=>{
   AudioSys.unlock();AudioSys.click();
   if(Sel.mode==='2p'&&Sel.step===1){Sel.step=2;renderSelect();return}
   const char2=Sel.mode==='ai'?defaultPartner(Sel.pick1):Sel.pick2;
+  if(Sel.mode==='ai'&&Sel.resume){
+    const sess=Sel.resume;Sel.resume=null;
+    beginLevel('ai',sess.level,{seed:sess.seed,char1:Sel.pick1,char2,resume:sess});
+    return;
+  }
   beginLevel(Sel.mode,Sel.level,{char1:Sel.pick1,char2});
 };
 $('btnSelectBack').onclick=()=>{
@@ -1743,6 +2044,8 @@ const Net={
   peer:null,conn:null,mqtt:null,leaving:false,frozen:false,
   session:Math.random().toString(36).slice(2,10),peerSession:null,
   pick1:'candy',pick2:'cookie',hostLevel:1,desiredChar:null,
+  resumeSave:null,resumeMode:false,guestResume:null,snapSeen:false,busy:false,
+  roomId:null,roomName:'',
   guestInput:{left:false,right:false,jumpHeld:false,jumpPressed:false},
   lastMsgAt:0,snapTimer:0,snapBuf:[],prevSnap:null,
   inputTimer:0,lastInputKey:'',pingTimer:null,helloTimer:null,
@@ -1782,12 +2085,137 @@ function netStatus(text,isErr){
     m.classList.toggle('err',!!isErr);
   }
 }
+function roomProgressText(sess){
+  if(!sess)return '還沒開始，從第 1 關玩起';
+  return '繼續：第 '+sess.level+' 關'+(sess.checkpointOn?'・檢查點':'・起點')+
+    ' '+CHARS[sess.char1].emoji+CHARS[sess.char2].emoji+
+    ' ⭐'+(sess.stars?[...sess.stars].filter(c=>c==='1').length:0);
+}
+function lastPlayedText(t){
+  if(!t)return '';
+  const d=new Date(t),now=new Date();
+  const sameDay=d.toDateString()===now.toDateString();
+  const hm=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  return '・上次玩 '+(sameDay?'今天 ':(d.getMonth()+1)+'/'+d.getDate()+' ')+hm;
+}
+let renamingRoomId=null,deleteArmId=null,deleteArmTimer=null;
+function renderRooms(){
+  const d=ensureRooms();
+  const list=$('roomList');list.innerHTML='';
+  for(const room of d.rooms){
+    const card=document.createElement('div');card.className='roomCard';
+    card.dataset.roomId=room.id;
+    const main=document.createElement('div');main.className='roomMain';
+    if(renamingRoomId===room.id){
+      const inp=document.createElement('input');
+      inp.className='roomNameInput';inp.value=room.name;inp.maxLength=24;
+      inp.id='roomNameInput';
+      const tools=document.createElement('div');tools.className='roomTools';
+      const ok=document.createElement('button');ok.textContent='存好名字';
+      ok.onclick=()=>{
+        const name=inp.value.trim().slice(0,24);
+        if(name)updateRoom(room.id,r=>{r.name=name});
+        renamingRoomId=null;AudioSys.click();renderRooms();
+      };
+      const cancel=document.createElement('button');cancel.textContent='取消';
+      cancel.onclick=()=>{renamingRoomId=null;renderRooms()};
+      tools.append(ok,cancel);
+      main.append(inp,tools);
+      setTimeout(()=>{try{inp.focus();inp.select()}catch(e){}},30);
+    }else{
+      const nm=document.createElement('div');nm.className='roomName';
+      nm.textContent='🍪 '+room.name;
+      if(room.name!=='餅乾的房間')nm.textContent='🏠 '+room.name;
+      const meta=document.createElement('div');meta.className='roomMeta';
+      meta.textContent='房間碼 '+room.code+'・'+roomProgressText(room.session)+
+        lastPlayedText(room.lastPlayed);
+      const tools=document.createElement('div');tools.className='roomTools';
+      const rn=document.createElement('button');rn.textContent='✏️ 改名';
+      rn.onclick=()=>{AudioSys.click();renamingRoomId=room.id;renderRooms()};
+      const del=document.createElement('button');
+      del.textContent=deleteArmId===room.id?'確定刪除？紀錄會不見':'刪除房間';
+      if(deleteArmId===room.id)del.className='delArm';
+      del.onclick=()=>{
+        AudioSys.click();
+        if(deleteArmId!==room.id){
+          deleteArmId=room.id;renderRooms();
+          clearTimeout(deleteArmTimer);
+          deleteArmTimer=setTimeout(()=>{deleteArmId=null;renderRooms()},3500);
+          return;
+        }
+        clearTimeout(deleteArmTimer);deleteArmId=null;
+        const dd=ensureRooms();
+        dd.rooms=dd.rooms.filter(r=>r.id!==room.id);
+        if(!dd.rooms.length){
+          dd.rooms=[{id:'r'+Date.now().toString(36),name:'餅乾的房間',
+            code:uniqueRoomCode(),session:null,lastPlayed:0}];
+        }
+        if(!dd.rooms.some(r=>r.id===dd.activeId))dd.activeId=dd.rooms[0].id;
+        saveRoomsData(dd);renderRooms();
+        toast('房間刪掉啦，其他房間的紀錄都還在');
+      };
+      tools.append(rn,del);
+      main.append(nm,meta,tools);
+    }
+    const host=document.createElement('button');host.className='hostBtn';
+    host.textContent='開房間';
+    host.onclick=()=>startHost(room.id);
+    card.append(main,host);
+    list.appendChild(card);
+  }
+  /* recently joined (guest) rooms, mirrors separated by code */
+  const g=loadGuestRooms();
+  const recent=Object.values(g).sort((a,b)=>b.lastPlayed-a.lastPlayed);
+  $('recentBox').classList.toggle('hidden',!recent.length);
+  const rl=$('recentList');rl.innerHTML='';
+  for(const e of recent){
+    const card=document.createElement('div');card.className='recentCard';
+    card.dataset.code=e.code;
+    const main=document.createElement('div');main.className='roomMain';
+    const nm=document.createElement('div');nm.className='roomName';
+    nm.style.fontSize='16px';
+    nm.textContent='🚪 '+(e.name||'朋友的房間');
+    const meta=document.createElement('div');meta.className='roomMeta';
+    meta.textContent='房間碼 '+e.code+'・'+roomProgressText(e.session)+
+      lastPlayedText(e.lastPlayed);
+    main.append(nm,meta);
+    const join=document.createElement('button');join.textContent='加入';
+    join.onclick=()=>startGuest(e.code);
+    const hostBtn=document.createElement('button');hostBtn.className='alt';
+    hostBtn.textContent='我開房間接著玩';
+    hostBtn.onclick=()=>hostFromGuestRoom(e.code);
+    card.append(main,join,hostBtn);
+    rl.appendChild(card);
+  }
+}
+/* Guest later hosts the same room (same code + mirror save), so the
+   pair can resume even if the usual host is away. */
+function hostFromGuestRoom(code){
+  const g=loadGuestRooms();const e=g[code];
+  if(!e)return;
+  const d=ensureRooms();
+  let room=d.rooms.find(r=>r.code===code);
+  if(!room){
+    room={id:'r'+Date.now().toString(36),name:e.name||'朋友的房間',
+      code,session:e.session,lastPlayed:e.lastPlayed};
+    d.rooms.push(room);saveRoomsData(d);
+  }else if(!room.session&&e.session){
+    updateRoom(room.id,r=>{r.session=e.session});
+  }
+  startHost(room.id);
+}
 function openOnline(prefill){
   document.body.classList.remove('playing');
   G.state='onlineMenu';show('onlineScreen');
   $('netMenu').classList.remove('hidden');$('netLobby').classList.add('hidden');
   $('netMenuStatus').classList.add('hidden');
-  if(prefill)$('joinCode').value=prefill;
+  renderRooms();
+  if(prefill)$('joinCode').value=prefill;   // invite link wins
+  else{
+    let last=null;
+    try{last=localStorage.getItem(LAST_ROOM_KEY)}catch(e){}
+    if(validRoomCode(last))$('joinCode').value=last;
+  }
   ensureLibs();
 }
 function showLobby(){
@@ -1796,6 +2224,8 @@ function showLobby(){
 }
 function renderLobby(){
   const host=Net.role==='host';
+  $('roomNameLine').textContent=Net.roomName
+    ?'🏠 '+Net.roomName+'・房間碼 '+Net.code:'';
   $('lobbyWho').innerHTML=host
     ?'你是房主，控制你選的角色。朋友加入後，按出發就開始！'
     :'你加入了朋友的房間，控制你選的角色。';
@@ -1806,16 +2236,40 @@ function renderLobby(){
   $('guestWaitText').classList.toggle('hidden',host||!Net.connected);
   if(host){
     $('btnNetStart').disabled=!Net.connected;
-    $('btnNetStart').textContent=Net.connected
-      ?'出發！第 '+Net.hostLevel+' 關 ▶':'等朋友加入…';
+    $('btnNetStart').textContent=!Net.connected?'等朋友加入…'
+      :(Net.resumeMode&&Net.resumeSave)
+        ?'繼續出發！第 '+Net.resumeSave.level+' 關 ▶'
+        :'出發！第 '+Net.hostLevel+' 關 ▶';
     const row=$('hostLevelRow');row.innerHTML='';
     for(let lv=1;lv<=save.highest;lv++){
       const b=document.createElement('button');
-      b.className='lvBtn'+(lv===Net.hostLevel?' latest':'');b.textContent=lv;
-      b.onclick=()=>{AudioSys.unlock();AudioSys.click();Net.hostLevel=lv;renderLobby()};
+      b.className='lvBtn'+(!Net.resumeMode&&lv===Net.hostLevel?' latest':'');
+      b.textContent=lv;
+      b.onclick=()=>{AudioSys.unlock();AudioSys.click();
+        Net.hostLevel=lv;Net.resumeMode=false;sendPicks();renderLobby()};
       row.appendChild(b);
     }
+    $('btnNewCode').disabled=Net.connected;
   }
+  /* resume picker: host chooses continue-vs-fresh; guest sees the state */
+  const rbox=$('resumeBox');
+  if(host&&Net.resumeSave){
+    rbox.classList.remove('hidden');
+    $('resumeBtns').classList.remove('hidden');
+    $('resumeInfo').classList.add('hidden');
+    const rs=Net.resumeSave;
+    $('btnResumeOpt').textContent='▶ 繼續上次：第 '+rs.level+' 關'+
+      (rs.checkpointOn?'・檢查點':'・起點')+' '+
+      CHARS[rs.char1].emoji+CHARS[rs.char2].emoji;
+    $('btnResumeOpt').className=Net.resumeMode?'sel':'';
+    $('btnFreshOpt').className=Net.resumeMode?'':'sel';
+  }else if(!host&&Net.guestResume){
+    rbox.classList.remove('hidden');
+    $('resumeBtns').classList.add('hidden');
+    const info=$('resumeInfo');info.classList.remove('hidden');
+    info.textContent='▶ 繼續上次：第 '+Net.guestResume.level+' 關'+
+      (Net.guestResume.checkpointOn?'・檢查點':'・起點')+'，等房主出發…';
+  }else rbox.classList.add('hidden');
   const mine=host?Net.pick1:Net.pick2, theirs=host?Net.pick2:Net.pick1;
   renderCharGrid($('lobbyCharGrid'),mine,theirs,k=>netPick(k),
     '你選的',Net.connected?'朋友選了':'等朋友選');
@@ -1824,10 +2278,16 @@ function renderLobby(){
 }
 function netPick(k){
   if(Net.role==='host'){
-    if(Net.connected&&k===Net.pick2){toast('這隻被朋友選走啦，換一隻吧');return}
+    if(Net.connected&&k===Net.pick2){
+      if(Net.resumeMode){ /* resume lobby: picking friend's char swaps */
+        Net.pick2=Net.pick1;Net.pick1=k;save.char=k;persist();
+        sendPicks();renderLobby();toast('換好啦，你們交換角色了');return;
+      }
+      toast('這隻被朋友選走啦，換一隻吧');return;
+    }
     Net.pick1=k;save.char=k;persist();
     if(!Net.connected&&Net.pick2===k)Net.pick2=defaultPartner(k);
-    Net.send({t:'picks',char1:Net.pick1,char2:Net.pick2});
+    sendPicks();
     renderLobby();
   }else{
     if(k===Net.pick1){toast('這隻被房主選走啦，換一隻吧');return}
@@ -1835,6 +2295,16 @@ function netPick(k){
     Net.send({t:'pickReq',char:k});
   }
 }
+$('btnResumeOpt').onclick=()=>{
+  AudioSys.unlock();AudioSys.click();
+  if(!Net.resumeSave)return;
+  Net.resumeMode=true;Net.hostLevel=Net.resumeSave.level;
+  sendPicks();renderLobby();
+};
+$('btnFreshOpt').onclick=()=>{
+  AudioSys.unlock();AudioSys.click();
+  Net.resumeMode=false;sendPicks();renderLobby();
+};
 Net.send=function(msg){
   if(!Net.connected&&msg.t!=='hello'&&msg.t!=='bye')return;
   const data=Object.assign({s:Net.session},msg);
@@ -1893,14 +2363,53 @@ function genRoomCode(){
   for(let i=0;i<6;i++)c+=cs[Math.floor(Math.random()*cs.length)];
   return c;
 }
-async function startHost(){
+/* Fixed room code: generated once, saved, reused every time he hosts,
+   so the invite link never changes and pairs with the resume save.
+   Only the 「換新房間碼」 button changes it (old code stops working). */
+function validRoomCode(c){return typeof c==='string'&&/^[A-Z0-9]{6}$/.test(c)}
+function myRoomCode(){
+  let c=null;
+  try{c=localStorage.getItem(MY_ROOM_KEY)}catch(e){}
+  if(!validRoomCode(c)){
+    c=genRoomCode();
+    try{localStorage.setItem(MY_ROOM_KEY,c)}catch(e){}
+  }
+  return c;
+}
+function hostResumeInfo(){
+  return (Net.resumeMode&&Net.resumeSave)
+    ?{level:Net.resumeSave.level,checkpointOn:!!Net.resumeSave.checkpointOn}
+    :null;
+}
+function sendPicks(){
+  Net.send({t:'picks',char1:Net.pick1,char2:Net.pick2,resume:hostResumeInfo()});
+}
+async function startHost(roomId){
   AudioSys.unlock();AudioSys.click();
+  const d=ensureRooms();
+  const room=d.rooms.find(r=>r.id===roomId)||
+    d.rooms.find(r=>r.id===d.activeId)||d.rooms[0];
+  d.activeId=room.id;saveRoomsData(d);
   Net.role='host';Net.leaving=false;Net.frozen=false;Net.connected=false;
-  Net.transport=null;Net.peerSession=null;
-  Net.pick1=CHARS[save.char]?save.char:'candy';
-  Net.pick2=defaultPartner(Net.pick1);
-  Net.hostLevel=save.highest;
-  Net.code=genRoomCode();
+  Net.transport=null;Net.peerSession=null;Net.busy=false;
+  G.sessionActive=false;
+  Net.roomId=room.id;Net.roomName=room.name;
+  const sess=room.session;
+  if(sess){
+    /* returning to "their room": same code, same characters,
+       continue at the checkpoint unless he picks fresh start */
+    Net.resumeSave=sess;Net.resumeMode=true;
+    Net.pick1=sess.myChar||sess.char1;
+    Net.pick2=Net.pick1===sess.char1?sess.char2:sess.char1;
+    if(Net.pick2===Net.pick1)Net.pick2=defaultPartner(Net.pick1);
+    Net.hostLevel=sess.level;
+  }else{
+    Net.resumeSave=null;Net.resumeMode=false;
+    Net.pick1=CHARS[save.char]?save.char:'candy';
+    Net.pick2=defaultPartner(Net.pick1);
+    Net.hostLevel=1; /* a new room starts empty, from level 1 */
+  }
+  Net.code=room.code;
   showLobby();netStatus('開房間中…');
   await ensureLibs();
   if(NET_FORCE!=='mqtt'&&window.Peer)hostPeer(0);
@@ -1910,7 +2419,8 @@ async function startHost(){
   if(!window.Peer&&NET_FORCE!=='mqtt')netStatus('連線工具載入失敗，檢查一下網路再試一次',true);
 }
 function hostPeer(attempt){
-  if(attempt>0)Net.code=genRoomCode();
+  /* fixed code: on id collision (just-closed session still registered)
+     retry the SAME code briefly, then rely on the relay transport */
   renderLobby();
   const peer=makePeer('tied-parkour-'+Net.code.toLowerCase());
   Net.peer=peer;
@@ -1921,18 +2431,49 @@ function hostPeer(attempt){
     conn.on('error',()=>{});
   });
   peer.on('error',err=>{
-    if(err&&err.type==='unavailable-id'&&attempt<3){try{peer.destroy()}catch(e){}hostPeer(attempt+1)}
+    if(err&&err.type==='unavailable-id'&&attempt<4){
+      try{peer.destroy()}catch(e){}
+      setTimeout(()=>{if(Net.role==='host'&&!Net.leaving)hostPeer(attempt+1)},1300);
+    }
     else if(!Net.connected&&NET_FORCE==='peer')netStatus('開房間失敗，檢查一下網路再試一次',true);
   });
   peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
+}
+function changeRoomCode(){
+  if(Net.role!=='host')return;
+  if(Net.connected){toast('朋友已經在房間裡啦，先不要換碼喔');return}
+  AudioSys.unlock();AudioSys.click();
+  let c=uniqueRoomCode();
+  while(c===Net.code)c=uniqueRoomCode();
+  Net.code=c;
+  if(Net.roomId)updateRoom(Net.roomId,r=>{r.code=c});
+  try{localStorage.setItem(MY_ROOM_KEY,c)}catch(e){}
+  cleanupTransports();
+  Net.transport=null;Net.peerSession=null;Net.connected=false;
+  renderLobby();netStatus('換好新房間碼啦，把新連結傳給朋友吧');
+  ensureLibs().then(()=>{
+    if(Net.role!=='host'||Net.leaving)return;
+    if(NET_FORCE!=='mqtt'&&window.Peer)hostPeer(0);
+    if(NET_FORCE!=='peer')connectMqtt().then(()=>{
+      if(!Net.connected)netStatus('房間開好啦！把房間碼或連結傳給朋友，等他加入…');
+    }).catch(()=>{});
+  });
 }
 async function startGuest(code,isReconnect){
   code=(code||'').trim().toUpperCase();
   if(code.length!==6){netStatus('房間碼是 6 碼喔，檢查一下再輸入',true);return}
   AudioSys.unlock();AudioSys.click();
   Net.role='guest';Net.code=code;Net.leaving=false;Net.connected=false;
+  Net.busy=false;Net.guestResume=null;
+  G.sessionActive=false;
+  Net.roomId=null;
+  Net.roomName=(loadGuestRooms()[code]||{}).name||'';
   Net.transport=null;Net.peerSession=null;
-  Net.desiredChar=CHARS[save.char]?save.char:'cookie';
+  /* this room's saved character wins over the last-used character
+     from another room, so resuming never swaps the friend's char */
+  const mirror=(loadGuestRooms()[code]||{}).session;
+  Net.desiredChar=(mirror&&mirror.myChar)?mirror.myChar
+    :(CHARS[save.char]?save.char:'cookie');
   Net.pick2=Net.desiredChar;Net.pick1=defaultPartner(Net.desiredChar);
   showLobby();netStatus(isReconnect?'重新連線中…':'連線中，找朋友的房間…');
   await ensureLibs();
@@ -1947,8 +2488,9 @@ async function startGuest(code,isReconnect){
   }
   if(!welcomed){
     Net.connecting=false;
-    netStatus('連不上，檢查網路或房間碼，再試一次',true);
-    if(isReconnect)show('disconnectCard');
+    netStatus(Net.busy?'房間滿了，已經有兩個人在玩啦'
+      :'連不上，檢查網路或房間碼，再試一次',true);
+    if(isReconnect&&!Net.busy)show('disconnectCard');
   }
 }
 function guestPeerTry(){
@@ -1965,7 +2507,8 @@ function guestPeerTry(){
         conn.send({s:Net.session,t:'hello'});
       });
       conn.on('data',msg=>{onNetMessage(msg,'peer',conn);
-        if(msg.t==='welcome')finish(true)});
+        if(msg.t==='welcome')finish(true);
+        if(msg.t==='busy')finish(false)});
       conn.on('close',()=>{if(Net.connected&&Net.transport==='peer')onPartnerGone('朋友斷線了');
         else finish(false)});
       conn.on('error',()=>finish(false));
@@ -1978,6 +2521,7 @@ function guestMqttTry(){
     let done=false,to=null;
     const finish=v=>{if(!done){done=true;clearInterval(Net.helloTimer);clearTimeout(to);resolve(v)}};
     Net._mqttWelcome=()=>finish(true);
+    Net._mqttBusy=()=>finish(false);
     try{await connectMqtt()}catch(e){return finish(false)}
     Net.transport='mqtt';
     const hello=()=>Net.send({t:'hello'});
@@ -1990,15 +2534,19 @@ function onNetMessage(msg,transport,conn){
   // hello / welcome handshake
   if(msg.t==='hello'&&Net.role==='host'){
     if(Net.connected&&Net.peerSession!==msg.s){
-      // someone else is already in the room
-      try{if(transport==='peer'&&conn&&conn.open)conn.send({s:Net.session,t:'busy'})}catch(e){}
+      // room capacity is 2: it stays just the two of them
+      try{
+        if(transport==='peer'&&conn&&conn.open)conn.send({s:Net.session,t:'busy'});
+        else if(Net.mqtt&&Net.mqtt.connected)
+          Net.mqtt.publish(mqttTopic('h2g'),JSON.stringify({s:Net.session,t:'busy'}),{qos:0});
+      }catch(e){}
       return;
     }
     const reconnecting=Net.frozen||G.mode==='online';
     Net.transport=transport;Net.peerSession=msg.s;
     if(transport==='peer'&&conn)Net.conn=conn;
     Net.connected=true;Net.lastMsgAt=performance.now();
-    Net.send({t:'welcome',char1:Net.pick1,char2:Net.pick2});
+    Net.send({t:'welcome',char1:Net.pick1,char2:Net.pick2,resume:hostResumeInfo(),roomName:Net.roomName});
     if(reconnecting&&G.mode==='online'){
       Net.frozen=false;show(null);
       document.body.classList.add('playing');
@@ -2016,13 +2564,23 @@ function onNetMessage(msg,transport,conn){
     Net.peerSession=msg.s;Net.connected=true;Net.frozen=false;
     Net.lastMsgAt=performance.now();
     Net.pick1=normChar(msg.char1)||Net.pick1;Net.pick2=normChar(msg.char2)||Net.pick2;
+    Net.guestResume=msg.resume||null;
+    if(msg.roomName)Net.roomName=String(msg.roomName).slice(0,24);
+    try{localStorage.setItem(LAST_ROOM_KEY,Net.code)}catch(e){}
+    { /* remember this room on the guest phone, keyed by code */
+      const g=loadGuestRooms();const prev=g[Net.code]||{};
+      g[Net.code]={code:Net.code,name:Net.roomName||prev.name||'',
+        session:prev.session||null,lastPlayed:Date.now()};
+      saveGuestRooms(g);
+    }
     if(Net._welcomeResolve)Net._welcomeResolve();
     if(Net._mqttWelcome)Net._mqttWelcome();
     showLobby();
     netStatus('連上了！你是'+CHARS[Net.pick2].emoji+CHARS[Net.pick2].name+'，等房主出發…');
     AudioSys.checkpoint();
-    // ask for my remembered character if it is free
-    if(Net.desiredChar&&Net.desiredChar!==Net.pick2&&Net.desiredChar!==Net.pick1)
+    // ask for my remembered character if it is free (not on resume:
+    // the saved pair is already preselected by the host)
+    if(!msg.resume&&Net.desiredChar&&Net.desiredChar!==Net.pick2&&Net.desiredChar!==Net.pick1)
       Net.send({t:'pickReq',char:Net.desiredChar});
     else if(Net.desiredChar===Net.pick1)
       toast('房主選了'+CHARS[Net.pick1].emoji+CHARS[Net.pick1].name+'，你先用'+CHARS[Net.pick2].emoji+CHARS[Net.pick2].name+'喔');
@@ -2030,7 +2588,9 @@ function onNetMessage(msg,transport,conn){
     return;
   }
   if(msg.t==='busy'&&Net.role==='guest'){
-    netStatus('這個房間已經有兩個人了，確認一下房間碼喔',true);return;
+    Net.busy=true;
+    if(Net._mqttBusy)Net._mqttBusy();
+    netStatus('房間滿了，已經有兩個人在玩啦',true);return;
   }
   if(Net.peerSession&&msg.s!==Net.peerSession)return;
   if(Net.transport&&transport!==Net.transport)return;
@@ -2041,13 +2601,19 @@ function onNetMessage(msg,transport,conn){
     case 'pickReq': // host resolves claims, first claim wins
       if(Net.role!=='host')break;
       msg.char=normChar(msg.char);
-      if(msg.char===Net.pick1){Net.send({t:'pickReject',char:msg.char})}
+      if(msg.char===Net.pick1&&Net.resumeMode){
+        Net.pick1=Net.pick2;Net.pick2=msg.char;
+        sendPicks();renderLobby();toast('換好啦，你們交換角色了');
+      }
+      else if(msg.char===Net.pick1){Net.send({t:'pickReject',char:msg.char})}
       else if(msg.char){Net.pick2=msg.char;
-        Net.send({t:'picks',char1:Net.pick1,char2:Net.pick2});renderLobby();
+        sendPicks();renderLobby();
         netStatus('連上了！朋友選了'+CHARS[Net.pick2].emoji+CHARS[Net.pick2].name+'，選好就出發吧')}
       break;
     case 'picks':
-      Net.pick1=normChar(msg.char1)||Net.pick1;Net.pick2=normChar(msg.char2)||Net.pick2;renderLobby();
+      Net.pick1=normChar(msg.char1)||Net.pick1;Net.pick2=normChar(msg.char2)||Net.pick2;
+      if('resume' in msg)Net.guestResume=msg.resume||null;
+      renderLobby();
       if(Net.role==='guest')netStatus('連上了！你是'+CHARS[Net.pick2].emoji+CHARS[Net.pick2].name+'，等房主出發…');
       break;
     case 'pickReject':
@@ -2056,7 +2622,7 @@ function onNetMessage(msg,transport,conn){
       if(Net.role!=='guest')break;
       Net.pick1=normChar(msg.char1)||Net.pick1;Net.pick2=normChar(msg.char2)||Net.pick2;Net.frozen=false;
       beginLevel('online',msg.level,{seed:msg.seed,char1:msg.char1,char2:msg.char2,
-        autoStart:msg.autoStart,state:msg.state});
+        autoStart:msg.autoStart,state:msg.state,resume:msg.resume||null});
       if(msg.autoStart&&msg.state==='pause')show('pauseCard');
       break;
     case 'start':if(Net.role==='guest')startPlay(true);break;
@@ -2065,7 +2631,7 @@ function onNetMessage(msg,transport,conn){
       if(msg.paused&&G.state==='play'){G.state='pause';show('pauseCard')}
       else if(!msg.paused&&G.state==='pause'){G.state='play';show(null)}
       break;
-    case 'lobby':netBackToLobby(true);break;
+    case 'lobby':Net.guestResume=msg.resume||null;netBackToLobby(true);break;
     case 'cmd':
       if(Net.role!=='host')break;
       if(msg.cmd==='next')nextLevel(true);
@@ -2120,10 +2686,13 @@ function cleanupTransports(){
   clearInterval(Net.helloTimer);clearInterval(Net.pingTimer);
 }
 function leaveRoom(dest){
+  saveSession();G.sessionActive=false;
   Net.leaving=true;
   try{Net.send({t:'bye'})}catch(e){}
   setTimeout(cleanupTransports,120);
   Net.connected=false;Net.frozen=false;Net.role=null;Net.peerSession=null;
+  Net.roomId=null;Net.roomName='';Net.resumeSave=null;Net.resumeMode=false;
+  Net.guestResume=null;
   G.mode='ai';document.body.classList.remove('playing');
   if(CHARS[save.char]){G.char1=save.char;G.char2=defaultPartner(save.char)}
   genLevel(1);refreshHome();
@@ -2131,7 +2700,14 @@ function leaveRoom(dest){
 }
 function netBackToLobby(fromNet){
   if(Net.role==='guest'&&!fromNet){Net.send({t:'cmd',cmd:'lobby'});return}
-  if(Net.role==='host')Net.send({t:'lobby'});
+  if(Net.role==='host'){
+    const room=Net.roomId?getRoom(Net.roomId):null;
+    const sess=room?room.session:null;
+    if(sess){
+      Net.resumeSave=sess;Net.resumeMode=true;Net.hostLevel=sess.level;
+    }
+    Net.send({t:'lobby',resume:hostResumeInfo()});
+  }
   G.state='lobby';document.body.classList.remove('playing');
   showLobby();
   netStatus('連上了！選好角色，房主按出發就開始');
@@ -2154,7 +2730,7 @@ function sendSnapshot(){
     p1:pack(P1),p2:pack(P2)});
 }
 function applySnapshot(snap){
-  snap._at=performance.now();
+  snap._at=performance.now();Net.snapSeen=true;
   Net.snapBuf.push(snap);
   if(Net.snapBuf.length>12)Net.snapBuf.shift();
   const prev=Net.prevSnap;Net.prevSnap=snap;
@@ -2183,13 +2759,17 @@ function applySnapshot(snap){
   if(snap.state==='pause'&&G.state==='play'){G.state='pause';show('pauseCard')}
   if(snap.state==='play'&&G.state==='pause'){G.state='play';show(null)}
   if(['play','falling'].includes(snap.state))G.state=snap.state;
+  /* mirror the resume save on the guest phone too */
+  if(prev&&(snap.starsGot!==prev.starsGot||snap.falls!==prev.falls||
+      !!snap.checkpointOn!==!!prev.checkpointOn))
+    saveSession();
 }
 function guestLevelClear(snap){
   G.state='clear';AudioSys.clear();
   confetti(G.goal.x,G.goal.y-120);
   save.stars+=snap.starsGot;
   if(G.level+1>save.highest)save.highest=G.level+1;
-  persist();
+  persist();advanceSessionAfterClear();
   $('clearStars').textContent='⭐ '+snap.starsGot+'/'+G.starsTotal;
   $('clearFalls').textContent='💦 掉下去 '+snap.falls+' 次';
   $('clearTime').textContent='⏱ '+Math.round(snap.time)+' 秒';
@@ -2245,7 +2825,15 @@ function updateGuest(dt){
 }
 /* ---- online UI wiring ---- */
 $('btnOnline').onclick=()=>{AudioSys.unlock();AudioSys.click();openOnline()};
-$('btnHost').onclick=startHost;
+$('btnAddRoom').onclick=()=>{
+  AudioSys.unlock();AudioSys.click();
+  const d=ensureRooms();
+  const room={id:'r'+Date.now().toString(36),name:'新朋友的房間',
+    code:uniqueRoomCode(),session:null,lastPlayed:0};
+  d.rooms.push(room);saveRoomsData(d);
+  renamingRoomId=room.id;renderRooms();
+  toast('新房間開好啦，幫它取個名字吧');
+};
 $('btnJoin').onclick=()=>startGuest($('joinCode').value);
 $('joinCode').addEventListener('keydown',e=>{if(e.key==='Enter')startGuest($('joinCode').value)});
 $('btnOnlineBack').onclick=()=>{
@@ -2263,6 +2851,15 @@ $('btnDisconnectBack').onclick=()=>{AudioSys.click();leaveRoom('online')};
 $('btnNetStart').onclick=()=>{
   if(Net.role!=='host'||!Net.connected)return;
   AudioSys.unlock();AudioSys.click();
+  if(Net.resumeMode&&Net.resumeSave){
+    const rs=Net.resumeSave;
+    const seed=(rs.seed!==null&&rs.seed!==undefined)?rs.seed:((Math.random()*1e9)|0);
+    Net.send({t:'level',level:rs.level,seed,char1:Net.pick1,char2:Net.pick2,
+      resume:{checkpointOn:rs.checkpointOn,stars:rs.stars,falls:rs.falls,
+        time:rs.time,gate:rs.gate}});
+    beginLevel('online',rs.level,{seed,char1:Net.pick1,char2:Net.pick2,resume:rs});
+    return;
+  }
   const seed=(Math.random()*1e9)|0;
   Net.send({t:'level',level:Net.hostLevel,seed,char1:Net.pick1,char2:Net.pick2});
   beginLevel('online',Net.hostLevel,{seed,char1:Net.pick1,char2:Net.pick2});
@@ -2273,6 +2870,7 @@ $('btnCopyLink').onclick=async()=>{
   catch(e){$('inviteLink').select();try{document.execCommand('copy');
     toast('邀請連結複製好了，傳給朋友吧！')}catch(_){toast('長按連結複製，傳給朋友吧')}}
 };
+$('btnNewCode').onclick=changeRoomCode;
 $('btnReconnect').onclick=()=>{AudioSys.click();show('onlineScreen');startGuest(Net.code,true)};
 $('btnDisconnectHome').onclick=()=>{AudioSys.click();leaveRoom()};
 
@@ -2311,7 +2909,8 @@ if(QS.get('room'))openOnline(QS.get('room').toUpperCase().slice(0,6));
 /* debug/testing hooks (harmless, used by self-playtest) */
 window.__TP={G,Net,Sel,CHARS,CHAR_KEYS,normChar,openSelect,openOnline,startHost,startGuest,leaveRoom,
   spritesReady:()=>spritesReady,poseOf:who=>(who===1?P1:P2).pose||'ground',
-  onNetMessage,renderLobby,showLobby,
+  onNetMessage,renderLobby,showLobby,loadSession,saveSession,myRoomCode,
+  ensureRooms,renderRooms,loadGuestRooms,hostFromGuestRoom,
   P1:()=>P1,P2:()=>P2,beginLevel,startPlay,nextLevel,restartLevel,goHome,
   genLevel,AudioSys,save:()=>save,
   teleport:(who,x,y)=>{const p=who===1?P1:P2;p.x=x;p.y=y;p.vx=0;p.vy=0},
