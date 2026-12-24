@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>繩命共同體｜雙人綁繩跑酷</title>
-<!-- tied-parkour v11 smaller characters + longer rope + elastic bouncy rope + per-theme BGM (friend playtest) --><style>
+<!-- tied-parkour v12 cute sticker rescue text + slower easier rescue --><style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#2b2140;
     font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
@@ -102,23 +102,27 @@
   .statRow{display:flex;justify-content:center;gap:22px;margin:14px 0 4px;font-size:19px;font-weight:800;color:#4a2b6b}
   /* toast */
   #toast{position:fixed;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%) translateY(-8px);
-    z-index:25;background:rgba(30,20,50,.72);color:#fff;padding:9px 20px;border-radius:999px;
-    font-size:16px;font-weight:800;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;white-space:nowrap}
+    z-index:25;background:linear-gradient(180deg,#fffaf0,#ffeecd);color:#6b4226;padding:9px 22px;border-radius:999px;
+    border:3px solid #8a5a33;box-shadow:0 4px 0 rgba(107,66,38,.55),0 10px 24px rgba(60,35,10,.28);
+    font-family:ui-rounded,"SF Pro Rounded","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+    font-size:16px;font-weight:900;letter-spacing:.02em;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;white-space:nowrap}
   #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   /* ---------- rhythm rope-rescue UI ---------- */
   #rescueUI{position:fixed;top:calc(56px + env(safe-area-inset-top));left:50%;
     transform:translateX(-50%);z-index:26;width:min(540px,94vw);pointer-events:none;
-    background:rgba(30,20,50,.66);border:2px solid rgba(255,255,255,.35);border-radius:18px;
-    padding:7px 14px 9px;backdrop-filter:blur(4px);box-shadow:0 8px 26px rgba(0,0,0,.35);
+    background:linear-gradient(180deg,rgba(255,250,240,.96),rgba(255,238,205,.96));
+    border:3px solid #8a5a33;border-radius:22px;
+    padding:7px 14px 9px;box-shadow:0 4px 0 rgba(107,66,38,.55),0 12px 28px rgba(60,35,10,.30);
     transition:opacity .18s}
   #rescueUI.hidden{opacity:0}
-  #rescuePrompt{text-align:center;color:#fff;font-size:17px;font-weight:900;line-height:1.35;
-    text-shadow:0 1px 4px rgba(0,0,0,.5)}
-  #rescuePrompt .gold{color:#ffd94d}
-  #rescuePrompt .tease{color:#ffb3d9}
+  #rescuePrompt{text-align:center;color:#6b4226;font-size:17px;font-weight:900;line-height:1.35;
+    font-family:ui-rounded,"SF Pro Rounded","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+    letter-spacing:.02em}
+  #rescuePrompt .gold{color:#d98a00}
+  #rescuePrompt .tease{color:#e0507e}
   #rescueBar{position:relative;height:28px;margin-top:5px;border-radius:999px;overflow:hidden;
     background:linear-gradient(90deg,#8a3b4a,#a8485c 50%,#8a3b4a);
-    border:2px solid rgba(255,255,255,.65);box-shadow:inset 0 2px 6px rgba(0,0,0,.45)}
+    border:2.5px solid #8a5a33;box-shadow:inset 0 2px 6px rgba(0,0,0,.35)}
   #rescueGood{position:absolute;top:0;bottom:0;background:linear-gradient(180deg,#6fe89a,#22a866)}
   #rescuePerfect{position:absolute;top:0;bottom:0;
     background:linear-gradient(180deg,#fff3a6,#ffd94d 45%,#ff9d2e);
@@ -128,14 +132,28 @@
     text-shadow:0 1px 0 rgba(255,255,255,.75);z-index:2}
   #rescueNeedle{position:absolute;top:-2px;bottom:-2px;width:7px;margin-left:-3.5px;border-radius:4px;
     background:#fff;box-shadow:0 0 0 2px #33224d,0 0 10px rgba(255,255,255,.9);z-index:3}
-  #rescueStrainWrap{height:8px;margin-top:6px;border-radius:99px;background:rgba(255,255,255,.22);overflow:hidden}
+  #rescueStrainWrap{height:8px;margin-top:6px;border-radius:99px;background:rgba(138,90,51,.22);overflow:hidden}
   #rescueStrain{height:100%;width:100%;border-radius:99px;background:#4fd08a;transition:width .15s linear}
+  /* sticker-style popup: cream bubble, warm brown outline, soft drop edge */
   #rescueFeedback{position:fixed;top:34%;left:50%;transform:translate(-50%,-50%) scale(1);z-index:27;
-    font-size:52px;font-weight:900;pointer-events:none;opacity:0;white-space:nowrap;
-    text-shadow:0 3px 0 rgba(0,0,0,.25),0 6px 22px rgba(0,0,0,.4)}
-  #rescueFeedback.perfect{color:#ffd94d;-webkit-text-stroke:2px #a86a00}
-  #rescueFeedback.good{color:#6fe89a;-webkit-text-stroke:2px #14663c}
-  #rescueFeedback.miss{color:#ff8fa3;-webkit-text-stroke:2px #8a2438}
+    font-family:ui-rounded,"SF Pro Rounded","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+    font-size:44px;font-weight:900;letter-spacing:.03em;pointer-events:none;opacity:0;white-space:nowrap;
+    padding:.14em .55em .20em;border-radius:999px;border:3.5px solid #8a5a33;
+    box-shadow:0 5px 0 rgba(107,66,38,.55),0 14px 30px rgba(60,35,10,.32),inset 0 2px 0 rgba(255,255,255,.85)}
+  #rescueFeedback.perfect{color:#8a5200;
+    background:linear-gradient(180deg,#fff6c9,#ffd94d 55%,#ffb03a)}
+  #rescueFeedback.perfect::before,#rescueFeedback.perfect::after{content:"✨";position:absolute;
+    font-size:.62em;filter:drop-shadow(0 2px 3px rgba(160,100,0,.45));
+    animation:fbSparkle .55s ease-out both}
+  #rescueFeedback.perfect::before{left:-.55em;top:-.45em}
+  #rescueFeedback.perfect::after{right:-.55em;bottom:-.40em;animation-delay:.09s}
+  @keyframes fbSparkle{0%{transform:scale(.2) rotate(-30deg);opacity:0}
+    55%{transform:scale(1.35) rotate(12deg);opacity:1}
+    100%{transform:scale(1) rotate(0);opacity:1}}
+  #rescueFeedback.good{color:#14663c;
+    background:linear-gradient(180deg,#f2fff4,#c9f5d6 60%,#9fe8b4)}
+  #rescueFeedback.miss{color:#a63a4a;
+    background:linear-gradient(180deg,#fff5f2,#ffd9d2 60%,#ffb8ad)}
   .tbtn.rescueAct{font-size:21px;letter-spacing:.02em}
   @media (max-height:380px){
     #rescueUI{top:calc(48px + env(safe-area-inset-top));padding:3px 12px 5px}
@@ -1383,10 +1401,11 @@ function pickRescueLine(cat){
   rescueLineLast[cat]=i;return arr[i];
 }
 function rescueParams(level,tutorial){
-  const d=Math.min(11,Math.max(0,level-1));
+  // v12: much slower + wider — first-time players should almost always climb out
+  const d=Math.min(12,Math.max(0,level-1));
   return tutorial
-    ?{speed:0.42,goodHalf:0.22,perfHalf:0.085,strain:20}
-    :{speed:0.55+d*0.055,goodHalf:0.20-d*0.0064,perfHalf:0.07-d*0.0027,strain:15};
+    ?{speed:0.30,goodHalf:0.30,perfHalf:0.12,strain:25}
+    :{speed:0.38+d*0.031,goodHalf:0.26-d*0.0045,perfHalf:0.10-d*0.0025,strain:20};
 }
 function needlePosOf(r){
   const ph=((r.phase%2)+2)%2;
@@ -1451,9 +1470,9 @@ function judgeRescuePress(pos){
   dangler.heaveT=0.38;anchor.heaveT=0.38;
   r.bounceT=0;r.bounceAmp=kind==='miss'?26:15;
   if(kind==='miss'){
-    r.progress=Math.max(0,r.progress-0.06);
-    r.strain=Math.max(0,r.strain-1);
-    r.len=Math.min(r.startLen+14,r.len+16);
+    r.progress=Math.max(0,r.progress-0.03);
+    r.strain=Math.max(0,r.strain-0.5);
+    r.len=Math.min(r.startLen+14,r.len+8);
     G.shake=Math.max(G.shake,4);AudioSys.slipMiss();
     puff(cx(dangler),cy(dangler),5);
     return;
@@ -1463,9 +1482,9 @@ function judgeRescuePress(pos){
   const towardPlat=plat?Math.sign((plat.x+plat.w/2)-cx(dangler)):0;
   const swingBonus=(towardPlat!==0&&Math.sign(dangler.vx)===towardPlat&&Math.abs(dangler.vx)>60)?1.15:1;
   const braceBonus=r.brace?1.25:1;
-  const gain=(kind==='perfect'?0.30:0.20)*braceBonus*swingBonus;
+  const gain=(kind==='perfect'?0.38:0.26)*braceBonus*swingBonus;
   r.progress=Math.min(1,r.progress+gain);
-  r.strain=Math.min(r.strainMax,r.strain+(kind==='perfect'?1.5:0.5));
+  r.strain=Math.min(r.strainMax,r.strain+(kind==='perfect'?2:1));
   AudioSys.heave();
   if(kind==='perfect'){AudioSys.perfectPull();sparkle(cx(dangler),cy(dangler)-40);
     sparkle(cx(anchor),cy(anchor)-50)}
@@ -1636,11 +1655,23 @@ function syncRescueUI(){
   if(r.fbT>0&&r.fbKind){
     fb.textContent=r.fbLine||(r.fbKind==='perfect'?'✨ 完美！':r.fbKind==='good'?'快快上來呀～':'看來你喜歡被吊著～');
     fb.className=r.fbKind;
-    const base=VH<380?36:52,len=Math.max(4,fb.textContent.length);
-    fb.style.fontSize=Math.min(base,Math.floor(VW*0.94/(len*1.02)))+'px';
-    fb.style.opacity=Math.min(1,r.fbT/0.5);
-    const sc=1+Math.max(0,r.fbT-0.7)*0.9;
-    fb.style.transform='translate(-50%,-50%) scale('+sc.toFixed(3)+')';
+    const base=VH<380?30:42,len=Math.max(4,fb.textContent.length);
+    fb.style.fontSize=Math.min(base,Math.floor(VW*0.88/(len*1.02+1.3)))+'px';
+    // sit just below the prompt panel so the needle bar is never covered
+    fb.style.top=(ui.getBoundingClientRect().bottom+(VH<380?36:48))+'px';
+    // sticker pop: overshoot bounce in, playful tilt, gentle float + fade out
+    const age=1.1-r.fbT;
+    let sc;
+    if(age<0.16)sc=0.55+(age/0.16)*0.62;                    // 0.55 → 1.17 overshoot
+    else if(age<0.34)sc=1.17-((age-0.16)/0.18)*0.17;       // settle to 1
+    else sc=1;
+    const tilt=r.fbKind==='miss'
+      ?Math.sin(age*26)*4.5*Math.exp(-age*4.5)              // wobbly shake
+      :Math.sin(Math.min(1,age/0.34)*Math.PI)*-2.2;         // playful lean
+    const lift=Math.max(0,age-0.65)*22;                     // float up while fading
+    fb.style.opacity=r.fbT<0.35?Math.max(0,r.fbT/0.35):Math.min(1,age/0.07);
+    fb.style.transform='translate(-50%,calc(-50% - '+lift.toFixed(1)+'px)) scale('+
+      sc.toFixed(3)+') rotate('+tilt.toFixed(2)+'deg)';
   }else fb.style.opacity=0;
 }
 
@@ -2154,9 +2185,11 @@ function drawBubble(t){
   const x=cx(P2),y=feet(P2)-CHARS[G.char2].h-62+Math.sin(t*3)*3;
   ctx.font='800 18px "PingFang TC","Microsoft JhengHei",sans-serif';
   const w=ctx.measureText(G.bubble.text).width+28;
-  ctx.fillStyle='rgba(255,255,255,0.96)';rr(x-w/2,y-19,w,38,16);ctx.fill();
-  ctx.beginPath();ctx.moveTo(x-8,y+17);ctx.lineTo(x+8,y+17);ctx.lineTo(x,y+30);ctx.closePath();ctx.fill();
-  ctx.fillStyle='#4a2b6b';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillStyle='rgba(255,250,240,0.97)';rr(x-w/2,y-19,w,38,16);ctx.fill();
+  ctx.strokeStyle='#8a5a33';ctx.lineWidth=2.5;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x-8,y+17);ctx.lineTo(x+8,y+17);ctx.lineTo(x,y+30);ctx.closePath();
+  ctx.fillStyle='rgba(255,250,240,0.97)';ctx.fill();ctx.stroke();
+  ctx.fillStyle='#6b4226';ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.fillText(G.bubble.text,x,y+1);
 }
 function render(t){
