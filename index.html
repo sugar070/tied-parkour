@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>繩命共同體｜雙人綁繩跑酷</title>
-<!-- tied-parkour v13 no rescue time limit: miss as many times as you need, climb-progress bar --><style>
+<!-- tied-parkour v14 rescue prompt copy fix, no rescue time limit, climb-progress bar --><style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#2b2140;
     font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
@@ -1654,10 +1654,10 @@ function syncRescueUI(){
   const dCh=CHARS[r.dangler===1?G.char1:G.char2];
   let prompt;
   if(G.mode==='2p')prompt='<span class="tease">好好自救啊～快爬～</span>'+dCh.emoji+'看準<span class="gold">金色區</span>按「爬！」，上面的人按住「拉住！」';
-  else if(mine===r.dangler)prompt='<span class="tease">好好自救啊～快爬～</span>看準<span class="gold">金色區</span>按「爬！」，不急，慢慢來';
+  else if(mine===r.dangler)prompt='<span class="tease">好好自救啊～快爬～</span>看準<span class="gold">金色區</span>按「爬！」，左右盪靠近平台';
   else if(!r.brace&&(r.age||0)>1.4)prompt='<span class="tease">拉住啊，他在自救欸！</span>按住「拉住！」別放手';
   else prompt='拉住他！看'+(G.mode==='ai'?'奶茶':'他')+'<span class="tease">好好自救～</span>按住「拉住！」別放手';
-  if(r.tutorial)prompt+='（第一次慢慢來）';
+  if(r.tutorial)prompt+='（第一次）';
   const pr=$('rescuePrompt');
   if(pr._html!==prompt){pr.innerHTML=prompt;pr._html=prompt}
   if(r.fbT>0&&r.fbKind){
