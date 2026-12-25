@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>繩命共同體｜雙人綁繩跑酷</title>
-<!-- tied-parkour v16 richer levels: multi-mechanic segments + combos + strong gusting wind + swing/bubble/box/notes/magnet/gravity/fountain/size/cloud/windmill --><style>
+<!-- tied-parkour v17 fix AI portal loop: one-way portals (purple entry, cyan exit inert) + AI anti-loop memory/watchdog --><style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#2b2140;
     font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
@@ -1000,7 +1000,7 @@ const MECH={
  sling:{label:'彈射繩',intro:'🛝 彈射繩！一個人站上錨點圓圈拉住，另一個人站進彈弓裡按住跳蓄力、放開就咻——彈過大坑！彈過去的人再站好，把夥伴拉過來。'},
  balance:{label:'雙人蹺蹺板',intro:'⚖️ 雙人蹺蹺板！板子會照你們站的位置傾斜，兩個人擠同一邊就會滑下去，分開站、保持平衡慢慢走。'},
  ice:{label:'冰面',intro:'🧊 地板結冰啦，超滑的，煞不住車！用繩子互相拉著煞車，慢慢滑過去。'},
- portal:{label:'傳送門',intro:'🌀 傳送門！走進發光的門就會從另一道門出來，繩子還連著喔，別把夥伴扯飛了。'},
+ portal:{label:'傳送門',intro:'🌀 傳送門！紫色的是入口、青色的是出口，走進紫色的門就會從青色的門出來，出口只能出不能進，不會被傳回去。繩子還連著喔，別把夥伴扯飛了。'},
  key:{label:'鑰匙門',intro:'🔑 這一關終點門鎖住了，要先去拿鑰匙！鑰匙在旁邊的高處，誰拿都可以，掉下去鑰匙也不會不見。'},
  dark:{label:'黑暗關',intro:'🌑 這一關好暗，只有你們身上有光。靠近一點、慢慢走，看清楚腳下再跳。'},
  mushroom:{label:'彈跳菇',intro:'🍄 大蘑菇！踩下去會彈超級高，繩子還會把夥伴一起拽上天，上面有星星喔。'},
@@ -1200,7 +1200,7 @@ function genLevel(level){
     // portal shortcut: floor 5 -> floor 7 (optional, climbing still works)
     {const a=floors[5],b=floors[7];
      const pa={x:a.x+a.w-58,y:a.baseY,id:0,tx:b.x+62,ty:b.baseY,col:'#b07fe8'};
-     const pb={x:b.x+62,y:b.baseY,id:1,tx:pa.x,ty:a.baseY,col:'#4fd8e8'};
+     const pb={x:b.x+62,y:b.baseY,id:1,tx:pa.x,ty:a.baseY,col:'#4fd8e8',exit:true};
      G.portals.push(pa,pb);
      G.props.push({x:a.x+44,y:a.baseY,icon:'🌀',label:'捷徑'});}
     const gy=320-12*108;
@@ -1236,7 +1236,7 @@ function genLevel(level){
     if(slidePlats[2]&&slidePlats[5]){
       const a=slidePlats[2],b=slidePlats[5];
       const pa={x:a.x+430,y:a.baseY,id:0,tx:b.x+90,ty:b.baseY,col:'#b07fe8'};
-      const pb={x:b.x+90,y:b.baseY,id:1,tx:pa.x,ty:a.baseY,col:'#4fd8e8'};
+      const pb={x:b.x+90,y:b.baseY,id:1,tx:pa.x,ty:a.baseY,col:'#4fd8e8',exit:true};
       G.portals.push(pa,pb);
     }
     const gy=curY+70;
@@ -1305,7 +1305,7 @@ function genLevel(level){
       const a=plats[0],b=plats[plats.length-1];
       const ax=a===b?a.x+58:a.x+a.w-56, bx=b===a?b.x+b.w-62:b.x+64;
       const pa={x:ax,y:a.baseY,id:G.portals.length,tx:bx,ty:b.baseY,col:'#b07fe8'};
-      const pb={x:bx,y:b.baseY,id:G.portals.length+1,tx:ax,ty:a.baseY,col:'#4fd8e8'};
+      const pb={x:bx,y:b.baseY,id:G.portals.length+1,tx:ax,ty:a.baseY,col:'#4fd8e8',exit:true};
       G.portals.push(pa,pb);
     }else if(extra==='moving'&&widest&&widest.type==='normal'){
       widest.type='moving';widest.axis='y';widest.range=34;
@@ -1374,7 +1374,7 @@ function genLevel(level){
       const ey=clamp(ny-R(110,150),60,430);
       const ep=addPlat(p.x+p.w+182,ey,265,snowIce());
       const a={x:p.x+p.w-56,y:ny,id:G.portals.length,tx:ep.x+64,ty:ey,col:'#b07fe8'};
-      const b={x:ep.x+64,y:ey,id:G.portals.length+1,tx:a.x,ty:ny,col:'#4fd8e8'};
+      const b={x:ep.x+64,y:ey,id:G.portals.length+1,tx:a.x,ty:ny,col:'#4fd8e8',exit:true};
       G.portals.push(a,b);
       addStars(ep.x+96,ey-76,3);
       curX=ep.x+ep.w;curY=ey;
@@ -1538,7 +1538,8 @@ function respawn(snapCam){
   if(G.bird){G.bird.x=cp.x-580;G.bird.y=cp.y-110}
   G.meteors.length=0;
   for(const sl of G.slings){sl.charge=0;sl.occupant=0;sl.state='idle'}
-  for(const p of[P1,P2])p.portalCd=0;
+  for(const p of[P1,P2]){p.portalCd=0;p.lastPortalId=null;p.lastPortalT=0;
+    if(p.ai){p.ai.teleTimes=[];p.ai.noPortalUntil=0;p.ai.seenPortalT=0}}
   P1.x=cp.x-46;P1.y=cp.y-P1.h;P2.x=cp.x+24;P2.y=cp.y-P2.h;
   [P1,P2].forEach(p=>{p.vx=0;p.vy=0;p.face=1;p.standing=null;p.grounded=false;p.stun=0;p.hangT=0;p.hangSustain=0;p.heaveT=0});
   if(snapCam){G.cam.x=cx(P1)+40;G.cam.y=cp.y-90}
@@ -1608,6 +1609,14 @@ function aiInput(dt,me,partner){
   const out={left:false,right:false,jumpHeld:false,jumpPressed:false};
   if(G.state!=='play')return out;
   ai.jumpHoldT-=dt;ai.waitT-=dt;ai.hesitate-=dt;
+  // v17 loop watchdog: teleported twice in 10s -> stop seeking
+  // portals/mechanic goals for 12s, just follow partner/progress
+  if(me.lastPortalT&&me.lastPortalT!==ai.seenPortalT){
+    ai.seenPortalT=me.lastPortalT;
+    ai.teleTimes=(ai.teleTimes||[]).filter(t=>G.time-t<10);
+    ai.teleTimes.push(G.time);
+    if(ai.teleTimes.length>=2)ai.noPortalUntil=G.time+12;
+  }
   let targetX=null,standStill=false;
   const myNum=me===P1?1:2, partnerNum=partner===P1?1:2;
   /* slingshot roles: anchor for partner, or sit in the cup & charge */
@@ -1740,10 +1749,17 @@ function aiInput(dt,me,partner){
     targetX=clamp(c-(cx(partner)-c)*0.72,me.standing.x+36,me.standing.x+me.standing.w-36);
     if(Math.abs(cx(me)-targetX)<16&&me.grounded)standStill=true;
   }
-  // portal ahead: walk in (rope pulls partner along / they follow)
-  if(targetX===null)for(const po of G.portals){
+  // portal ahead: walk into the ENTRY only (v17 anti-loop: never
+  // target an exit, never re-use a portal just used, never take a
+  // portal whose exit is behind my progress; watchdog below can
+  // ban portal-seeking entirely for a while)
+  if(targetX===null&&!(ai.noPortalUntil&&G.time<ai.noPortalUntil))
+  for(const po of G.portals){
+    if(po.exit)continue;
+    if(me.lastPortalId===po.id&&G.time-(me.lastPortalT||-99)<9)continue;
+    if(po.tx<cx(me)+40&&G.special!=='tower')continue; // exit behind me
     if(po.x>cx(me)+6&&po.x-cx(me)<330&&Math.abs(feet(me)-po.y)<70&&
-       (po.tx>po.x||cx(partner)>po.x)){targetX=po.x;break}
+       (po.tx>po.x||cx(partner)>po.x||G.special==='tower')){targetX=po.x;break}
   }
   // mushroom ahead with a high ledge after it: go stomp it
   if(targetX===null)for(const sh of G.shrooms){
@@ -2369,16 +2385,33 @@ function checkEvents(dt){
       updateHUD();saveSession();break;
     }
   }
-  // portals: walk in, come out the other side, rope stays connected
+  // portals (v17 ONE-WAY): purple entry teleports to cyan exit;
+  // exit is inert — walking/sliding through it does nothing, so the
+  // slide/tower shortcut can never send anyone back into a loop.
   for(const p of[P1,P2]){
     if((p.portalCd||0)>0)continue;
     for(const po of G.portals){
+      if(po.exit)continue;
       if(dist(cx(p),cy(p),po.x,po.y-54)<48){
         sparkle(cx(p),cy(p));AudioSys.portal();
-        p.x=po.tx-p.w/2;p.y=po.ty-p.h;p.portalCd=1.3;
-        p.vx=clamp(p.vx,-200,320);if(Math.abs(p.vx)<120)p.vx=150;
+        const fwd=po.tx>=po.x?1:-1;
+        // land just past the exit ring, moving forward, with immunity
+        p.x=po.tx+fwd*38-p.w/2;p.y=po.ty-p.h;p.portalCd=1.6;
+        p.lastPortalId=po.id;p.lastPortalT=G.time;
+        p.vx=clamp(p.vx,-200,340);if(p.vx*fwd<150)p.vx=fwd*170;
         p.vy=Math.min(p.vy,60);p.grounded=false;p.standing=null;
         sparkle(cx(p),cy(p));
+        // bring the partner along instead of the rope yanking them
+        // ~1000px through the level (that yank caused falls/loops).
+        // Partner already ahead of the exit stays where they are.
+        const q=p===P1?P2:P1;
+        if(dist(cx(p),cy(p),cx(q),cy(q))>ROPE+40){
+          q.x=po.tx-fwd*34-q.w/2;q.y=po.ty-q.h;q.portalCd=1.6;
+          q.lastPortalId=po.id;q.lastPortalT=G.time;
+          q.vx=fwd*150;q.vy=Math.min(q.vy,60);
+          q.grounded=false;q.standing=null;
+          sparkle(cx(q),cy(q));
+        }
         say(p===P2?'哇，傳送門！':'',1.3);
         break;
       }
@@ -3365,18 +3398,31 @@ function drawWorld(t){
     ctx.fillStyle='#fff';ctx.font='900 13px sans-serif';
     ctx.fillText('落點',sl.landX,sl.landY-24);
   }
-  // portals: swirling paired doors
+  // portals (v17 one-way): purple ENTRY swirls fast with 入口
+  // label; cyan EXIT is a calm hollow ring labeled 出口 (inert)
   for(const po of G.portals){
     const bobY=Math.sin(t*2.6+po.id*2)*4;
     ctx.save();ctx.translate(po.x,po.y-56+bobY);
-    for(let i=0;i<3;i++){
-      ctx.strokeStyle=i%2?'rgba(255,255,255,0.85)':po.col;
-      ctx.lineWidth=6-i*1.4;ctx.globalAlpha=0.95-i*0.22;
-      ctx.beginPath();ctx.ellipse(0,0,30-i*7,50-i*9,t*2.2*(po.id%2?-1:1)+i,0,6.283);ctx.stroke();
+    if(po.exit){
+      ctx.strokeStyle=po.col;ctx.lineWidth=4;ctx.globalAlpha=0.75;
+      ctx.setLineDash([10,8]);ctx.lineDashOffset=-t*18;
+      ctx.beginPath();ctx.ellipse(0,0,29,49,0,0,6.283);ctx.stroke();
+      ctx.setLineDash([]);ctx.globalAlpha=0.5;ctx.lineWidth=2.5;
+      ctx.beginPath();ctx.ellipse(0,0,20,38,0,0,6.283);ctx.stroke();
+    }else{
+      for(let i=0;i<3;i++){
+        ctx.strokeStyle=i%2?'rgba(255,255,255,0.85)':po.col;
+        ctx.lineWidth=6-i*1.4;ctx.globalAlpha=0.95-i*0.22;
+        ctx.beginPath();ctx.ellipse(0,0,30-i*7,50-i*9,t*2.2*(po.id%2?-1:1)+i,0,6.283);ctx.stroke();
+      }
     }
     ctx.globalAlpha=1;ctx.restore();
-    ctx.fillStyle='#fff';ctx.font='900 15px sans-serif';ctx.textAlign='center';
-    ctx.fillText('🌀',po.x,po.y-122+bobY);
+    ctx.font='900 15px sans-serif';ctx.textAlign='center';
+    ctx.lineWidth=4;ctx.strokeStyle='rgba(51,36,77,0.75)';
+    const lbl=po.exit?'出口':'🌀 入口';
+    ctx.strokeText(lbl,po.x,po.y-122+bobY);
+    ctx.fillStyle=po.exit?'#bff3fb':'#fff';
+    ctx.fillText(lbl,po.x,po.y-122+bobY);
   }
   // bounce mushrooms: big & cute
   for(const sh of G.shrooms){
