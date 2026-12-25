@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>繩命共同體｜雙人綁繩跑酷</title>
-<!-- tied-parkour v27 rotation/portrait layout fix (visualViewport-anchored UI, no stale landscape dimensions) + v26 content --><style>
+<!-- tied-parkour v28 boat + coaster thrill redesign + one-line auto-fit rescue text --><style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#2b2140;
     font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
@@ -107,7 +107,7 @@
     #hud .spacer{display:block;flex-basis:100%;height:0}
     #btnSound{margin-left:auto}
     /* two-row HUD is taller: push toast/rescue below it */
-    #toast{top:calc(104px + env(safe-area-inset-top));max-width:94vw;white-space:normal;text-align:center}
+    #toast{top:calc(104px + env(safe-area-inset-top));max-width:94vw;white-space:nowrap;text-align:center}
     #rescueUI{top:calc(100px + env(safe-area-inset-top))}
   }
   @media (min-width:561px) and (max-width:900px){
@@ -136,7 +136,7 @@
     padding:calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 6px calc(8px + env(safe-area-inset-left))}
   body.vp-narrow #hud .spacer{display:block;flex-basis:100%;height:0}
   body.vp-narrow #btnSound{margin-left:auto}
-  body.vp-narrow #toast{top:calc(var(--vvy) + 104px + env(safe-area-inset-top));max-width:calc(var(--vvw) - 16px);white-space:normal;text-align:center}
+  body.vp-narrow #toast{top:calc(var(--vvy) + 104px + env(safe-area-inset-top));max-width:calc(var(--vvw) - 16px);white-space:nowrap;text-align:center}
   body.vp-narrow #rescueUI{top:calc(var(--vvy) + 100px + env(safe-area-inset-top))}
   body.vp-narrow .panel{padding:16px 16px 18px;border-radius:22px}
   body.vp-narrow .panelHead{margin:0 -16px 2px;padding:10px 10px 6px;border-radius:22px 22px 0 0}
@@ -153,7 +153,7 @@
   body.vp-narrow .tbtn.jump{width:72px;height:72px;font-size:28px}
   body.vp-narrow .touch{top:calc(var(--vvy) + var(--vvh) - 86px - env(safe-area-inset-bottom));gap:10px}
   body.vp-narrow #rescuePrompt{font-size:15px}
-  body.vp-narrow #rescueFeedback{font-size:32px;max-width:calc(var(--vvw) - 24px);white-space:normal;text-align:center}
+  body.vp-narrow #rescueFeedback{font-size:32px;max-width:calc(var(--vvw)*.88);white-space:nowrap;text-align:center}
   body.vp-short .pill{font-size:12.5px;padding:4px 9px}
   body.vp-short .pill small{display:none}
   body.vp-short .iconBtn{width:40px;height:40px;font-size:16px}
@@ -168,6 +168,7 @@
   .statRow{display:flex;justify-content:center;gap:22px;margin:14px 0 4px;font-size:19px;font-weight:800;color:#4a2b6b}
   /* toast */
   #toast{position:fixed;top:calc(var(--vvy) + 64px + env(safe-area-inset-top));left:calc(var(--vvx) + var(--vvw)/2);transform:translateX(-50%) translateY(-8px);
+    width:max-content;max-width:calc(var(--vvw)*.94);
     z-index:25;background:linear-gradient(180deg,#fffaf0,#ffeecd);color:#6b4226;padding:9px 22px;border-radius:999px;
     border:3px solid #8a5a33;box-shadow:0 4px 0 rgba(107,66,38,.55),0 10px 24px rgba(60,35,10,.28);
     font-family:ui-rounded,"SF Pro Rounded","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
@@ -182,6 +183,7 @@
     transition:opacity .18s}
   #rescueUI.hidden{opacity:0}
   #rescuePrompt{text-align:center;color:#6b4226;font-size:17px;font-weight:900;line-height:1.35;
+    white-space:nowrap;overflow:hidden;
     font-family:ui-rounded,"SF Pro Rounded","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
     letter-spacing:.02em}
   #rescuePrompt .gold{color:#d98a00}
@@ -210,9 +212,10 @@
   #rescueProgGoal{flex:none;font-size:13px;line-height:1}
   /* sticker-style popup: cream bubble, warm brown outline, soft drop edge */
   #rescueFeedback{position:fixed;top:calc(var(--vvy) + var(--vvh)*.34);left:calc(var(--vvx) + var(--vvw)/2);transform:translate(-50%,-50%) scale(1);z-index:27;
+    width:max-content;max-width:calc(var(--vvw)*.88);
     font-family:ui-rounded,"SF Pro Rounded","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
     font-size:44px;font-weight:900;letter-spacing:.03em;pointer-events:none;opacity:0;white-space:nowrap;
-    padding:.14em .55em .20em;border-radius:999px;border:3.5px solid #8a5a33;
+    padding:.08em .5em .12em;border-radius:999px;border:3.5px solid #8a5a33;
     box-shadow:0 5px 0 rgba(107,66,38,.55),0 14px 30px rgba(60,35,10,.32),inset 0 2px 0 rgba(255,255,255,.85)}
   #rescueFeedback.perfect{color:#8a5200;
     background:linear-gradient(180deg,#fff6c9,#ffd94d 55%,#ffb03a)}
@@ -989,6 +992,11 @@ const AudioSys={
   splash(){this.noise(0.35,0.16,900);this.tone(520,180,0.3,'sine',0.10)},
   crack(){this.noise(0.16,0.20,2600);this.tone(1180,420,0.14,'triangle',0.08)},
   coaster(){this.noise(0.5,0.10,1800);this.tone(392,1175,0.45,'triangle',0.10)},
+  cartClick(){this.noise(0.045,0.075,2400);this.tone(880,660,0.05,'triangle',0.045)},
+  cartWhoosh(v){this.noise(0.55,0.05+Math.min(0.15,v/6000),900+v*2.2);
+    this.tone(300+v*0.5,700+v*0.9,0.5,'sine',0.045)},
+  boatCreak(){this.tone(150+Math.random()*60,95,0.22,'triangle',0.05);
+    this.noise(0.2,0.04,600)},
   chute(){this.noise(0.4,0.12,1100);this.tone(659,988,0.3,'sine',0.12)},
   bossWarn(){this.tone(196,196,0.22,'triangle',0.22);this.tone(196,196,0.22,'triangle',0.22,0.28)},
   bossSlam(){this.noise(0.45,0.34,260);this.tone(92,42,0.45,'sine',0.36)},
@@ -1081,7 +1089,7 @@ const AudioSys={
     if(this.muted||!active)return;
     this.musicTimer-=dt; if(this.musicTimer>0)return;
     // gusts push the tempo up ~15%: 快走快走的感覺
-    this.musicTimer=m.step*(1-0.10*Math.min(1,this.windBoost||0));
+    this.musicTimer=m.step*(1-0.10*Math.min(1,this.windBoost||0)-0.20*Math.min(1,this.tempoBoost||0));
     const sc=m.scale,deg=n=>sc[n%sc.length]+12*Math.floor(n/sc.length);
     const n=m.mel[this.step%32];
     if(n>=0){const f=m.root*Math.pow(2,deg(n)/12)*2;
@@ -1146,9 +1154,9 @@ const MECH={
  cloud:{label:'雲朵平台',intro:'☁️ 雲朵會消失，快跳！站上去雲就會變薄下沉，大約一秒多就散掉，兩個人站同一朵散得更快。過幾秒雲會長回來，不要在雲上等夥伴喔。'},
  ladder:{label:'爬梯子',intro:'🪜 梯子是真的可以爬的！走進梯子、按住跳就會往上爬，放開就停住，左右按可以離開梯子，爬到頂會自己跳上平台。'},
  windmill:{label:'風車葉片',intro:'🎡 大風車慢慢轉，跳上葉片站好，它會載你上去，到最高點跳到平台上。不要怕，葉片很寬很好站。'},
- boat:{label:'小船',intro:'🛶 小船！兩個人都站上船，船會自己往前漂。一起往右傾斜加速、往左傾斜放慢；靠近礁石要放慢，太快撞到會彈開，慢慢就能過去。掉進水裡會回檢查點。'},
+ boat:{label:'小船',intro:'🛶 小船！兩個人都站上船，船會自己往前漂。一起往右傾斜帆就張滿加速、往左傾斜煞車；礁石前有白泡沫，太快撞到會彈開，漩渦會推著船走。掉進水裡會回檢查點。'},
  floe:{label:'浮冰',intro:'🧊 浮冰！站久了會裂，兩個人站同一塊裂更快，快跳到下一塊。掉下去就回檢查點。'},
- coaster:{label:'雲霄飛車',intro:'🎢 雲霄飛車！跳進車裡會自動衝，看到星星可以跳出去拿，再跳回車裡。軌道有斷掉的地方，車會飛過去。'},
+ coaster:{label:'雲霄飛車',intro:'🎢 雲霄飛車！跳進車裡抓緊：慢慢爬上高坡，然後咻——衝下去，還會翻一圈！看到星星可以跳出去拿，降落傘會接住你，再跳回車裡或到站等夥伴。'},
  chute:{label:'降落傘',intro:'🪂 降落傘！從高處慢慢飄下去，左右移動收集星星，落地很安全。'},
  boss:{label:'大章魚魔王',intro:'🐙 大章魚來了！觸手會先舉起來警告再拍下，快躲開。觸手拍下來後，兩個人同時站上兩個壓力板把牠絆倒，3 次就贏，沒有時間限制。'},
 };
@@ -1791,15 +1799,19 @@ function genLevel(level){
       curX=hp.x+hp.w;curY=hy;
     }else if(mech==='boat'){
       const dock=addPlat(curX+gap,ny,300,snowIce());
-      const waterY=ny+96;G.waterY=waterY;G.waterZone={x0:dock.x+dock.w,x1:dock.x+dock.w+1010,y:waterY};
-      const boat=addPlat(dock.x+dock.w+34,ny+58,205,'boat',
-        {homeX:dock.x+dock.w+34,homeY:ny+58,vx:0,state:'wait',rockCd:0,bob:rng()*6});
+      const waterY=ny+96;G.waterY=waterY;G.waterZone={x0:dock.x+dock.w,x1:dock.x+dock.w+1330,y:waterY};
+      const boat=addPlat(dock.x+dock.w+34,ny+58,215,'boat',
+        {homeX:dock.x+dock.w+34,homeY:ny+58,vx:0,state:'wait',rockCd:0,bob:rng()*6,
+         lean:0,sail:0.4,whirlT:0});
       G.boats.push(boat);
-      const land=addPlat(boat.homeX+790,ny,350,snowIce(),{noLava:true});
-      boat.endX=land.x-218;boat.waterY=waterY;
-      G.rocks.push({x:boat.homeX+330,y:waterY-8,r:30,hitCd:0},
-                   {x:boat.homeX+565,y:waterY-4,r:24,hitCd:0});
-      addStars(boat.homeX+210,ny-52,3);addStars(boat.homeX+500,ny-66,3);
+      const land=addPlat(boat.homeX+1040,ny,350,snowIce(),{noLava:true});
+      boat.endX=land.x-228;boat.waterY=waterY;
+      G.rocks.push({x:boat.homeX+360,y:waterY-8,r:30,hitCd:0},
+                   {x:boat.homeX+640,y:waterY-4,r:24,hitCd:0},
+                   {x:boat.homeX+880,y:waterY-10,r:27,hitCd:0});
+      boat.whirls=[{x:boat.homeX+500,r:105,dir:1},{x:boat.homeX+770,r:95,dir:1}];
+      addStars(boat.homeX+220,ny-56,3);addStars(boat.homeX+520,ny-78,3);
+      addStars(boat.homeX+800,ny-60,3);
       curX=land.x+land.w;curY=ny;
     }else if(mech==='floe'){
       const dock=addPlat(curX+gap,ny,270,snowIce());
@@ -1811,18 +1823,44 @@ function genLevel(level){
       addStars(dock.x+dock.w+150,ny-104,3);
       curX=land.x+land.w;curY=ny;
     }else if(mech==='coaster'){
+      /* v28 coaster: station -> chain-lift climb -> steep drop ->
+         hill -> full loop -> final drop to the station. Path is a
+         dense point list with arc-length table; cart speed follows
+         slope gravity (slow climb, fast drop). */
       const dock=addPlat(curX+gap,ny,300,snowIce());
-      const x0=dock.x+dock.w+24,x1=x0+920;
-      const pts=[];for(let k=0;k<=12;k++){const t=k/12;
-        pts.push({x:x0+(x1-x0)*t,y:ny+Math.sin(t*Math.PI*3.2)*58-t*8});}
-      const track={pts,gaps:[[0.36,0.43],[0.68,0.75]],x0,x1};
+      const x0=dock.x+dock.w+24;
+      const ctrl=[[0,0],[170,0],[300,-120],[430,-228],[545,-196],
+        [660,118],[770,150],[880,-96],[985,-118],[1060,66]];
+      const pts=[];
+      for(let i=0;i<ctrl.length-1;i++){
+        const a=ctrl[i],b=ctrl[i+1],n=26;
+        for(let k=(i?1:0);k<=n;k++){const t=k/n,e=t*t*(3-2*t);
+          pts.push({x:x0+lerp(a[0],b[0],t),y:ny+lerp(a[1],b[1],e)})}}
+      // loop: enter at bottom moving right, full circle, exit bottom
+      const lc={x:x0+1155,y:ny-30},lr=96;
+      for(let k=1;k<=44;k++){const th=k/44*Math.PI*2;
+        pts.push({x:lc.x+lr*Math.sin(th),y:lc.y+lr*Math.cos(th)})}
+      const tail=[[1251,66],[1360,118],[1470,20],[1560,-8]];
+      for(let i=0;i<tail.length-1;i++){
+        const a=tail[i],b=tail[i+1],n=22;
+        for(let k=1;k<=n;k++){const t=k/n,e=t*t*(3-2*t);
+          pts.push({x:x0+lerp(a[0],b[0],t),y:ny+lerp(a[1],b[1],e)})}}
+      const cum=[0];
+      for(let i=1;i<pts.length;i++)
+        cum.push(cum[i-1]+Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y));
+      const x1=x0+1560;
+      const track={pts,cum,total:cum[cum.length-1],gaps:[],x0,x1,loopC:lc,loopR:lr};
       G.tracks.push(track);
       const cart=addPlat(x0,pts[0].y-8,150,'cart',
-        {homeX:x0,homeY:pts[0].y-8,track,s:0,v:0,state:'wait'});
+        {homeX:x0,homeY:pts[0].y-8,track,s:0,v:0,state:'wait',
+         clickT:0,whooshT:0,scream1:false,scream2:false,topV:0});
       G.carts.push(cart);
       const land=addPlat(x1+44,ny-8,340,snowIce(),{noLava:true});
       cart.endX=land.x-158;
-      addStars(x0+300,ny-150,3);addStars(x0+620,ny-138,3);
+      // near-miss star arcs over the drop, hill and loop top
+      addStars(x0+585,ny-40,3);addStars(x0+905,ny-196,3);
+      G.stars.push({x:lc.x,y:lc.y-lr-52,got:false,ph:rng()*6,hidden:false});
+      addStars(x0+1400,ny-70,3);
       curX=land.x+land.w;curY=ny-8;
     }else if(mech==='chute'){
       const dock=addPlat(curX+gap,ny,300,snowIce(),{noLava:true});
@@ -1848,7 +1886,7 @@ function genLevel(level){
     if(mech&&segPlats.length){
       const fp=segPlats[0];
       G.props.push({x:fp.x+34,y:fp.baseY,icon:MECH_ICON[mech]||'⭐',
-        label:mech==='sling'?'站上彈弓・按住跳蓄力':mech==='cloud'?'☁️ 雲朵會消失，快跳！':mech==='boat'?'🛶 兩人都上船・一起傾斜':mech==='floe'?'🧊 浮冰會裂，快跳！':mech==='coaster'?'🎢 跳進車裡！':mech==='chute'?'🪂 跳下去，降落傘會開！':MECH[mech].label});
+        label:mech==='sling'?'站上彈弓・按住跳蓄力':mech==='cloud'?'☁️ 雲朵會消失，快跳！':mech==='boat'?'🛶 兩人都上船・右傾加速左傾煞車':mech==='floe'?'🧊 浮冰會裂，快跳！':mech==='coaster'?'🎢 跳進車裡抓緊！':mech==='chute'?'🪂 跳下去，降落傘會開！':MECH[mech].label});
       if(G.stars.length===starIdx0)
         addStars((segX0+curX)/2-46,Math.min(...segPlats.map(q=>q.baseY))-88,3);
     }
@@ -1917,9 +1955,9 @@ function respawn(snapCam){
   for(const p of[P1,P2]){p.bubble=false;p.swing=null;p.ladder=null;p.chute=false;
     if(p.sizeMul!==1)setPlayerSize(p,1)}
   for(const b of (G.boats||[]))if(b.homeX>G.checkpoint.x-160){
-    b.x=b.homeX;b.y=b.homeY;b.vx=0;b.state='wait'}
+    b.x=b.homeX;b.y=b.homeY;b.vx=0;b.state='wait';b.lean=0;b.sail=0.4;b.angle=0}
   for(const c of (G.carts||[]))if(c.homeX>G.checkpoint.x-160){
-    c.x=c.homeX;c.y=c.homeY;c.s=0;c.v=0;c.state='wait'}
+    c.x=c.homeX;c.y=c.homeY;c.s=0;c.v=0;c.state='wait';c.angle=0;c.scream1=false;c.scream2=false;c.topV=0}
   for(const pl of G.platforms)if(pl.type==='floe'||pl.type==='lava'){
     pl.crackState='solid';pl.crackT=0;pl.solidNow=true;pl.y=pl.baseY;pl.alpha=1}
   const cp=G.checkpoint;
@@ -1935,7 +1973,17 @@ function respawn(snapCam){
 function topAt(p,x){ if(p.type==='seesaw')return p.y+Math.tan(p.angle)*(x-(p.x+p.w/2)); return p.y }
 function say(text,t){G.bubble.text=text;G.bubble.t=t||2.2}
 let toastTimer=null;
+/* v28: one-line auto-fit — text never wraps; font shrinks to fit the
+   visible width (portrait smaller, landscape larger). */
+function fitOneLine(el,base,minF,avail){
+  const key=el.textContent+'|'+Math.round(VW)+'x'+Math.round(VH)+'|'+base;
+  if(el._fitKey===key)return;el._fitKey=key;
+  el.style.fontSize=base+'px';
+  const w=el.scrollWidth;
+  if(w>avail&&w>0)el.style.fontSize=Math.max(minF||11,Math.floor(base*avail/w))+'px';
+}
 function toast(text){const el=$('toast');el.textContent=text;el.classList.add('show');
+  fitOneLine(el,VW<560?14.5:16,11,VW*0.92);
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2200)}
 
 /* ================= input ================= */
@@ -2092,11 +2140,11 @@ function aiInput(dt,me,partner){
     if(me.standing===boat){
       if(boat.state==='done')
         return{left:false,right:true,jumpHeld:true,jumpPressed:true};
-      const rockAhead=G.rocks.some(r=>r.x>boat.x+boat.w-30&&r.x-(boat.x+boat.w)<300);
+      const rockAhead=G.rocks.some(r=>r.x>boat.x+boat.w-30&&r.x-(boat.x+boat.w)<340);
       if(cx(me)>boat.x+boat.w-34)return{left:true,right:false,jumpHeld:false,jumpPressed:false};
       if(cx(me)<boat.x+34)return{left:false,right:true,jumpHeld:false,jumpPressed:false};
-      return{left:rockAhead&&(boat.vx||0)>118,right:!(rockAhead&&(boat.vx||0)>118),
-        jumpHeld:false,jumpPressed:false};
+      const brake=rockAhead&&(boat.vx||0)>150;
+      return{left:brake,right:!brake,jumpHeld:false,jumpPressed:false};
     }
     if(boat.state!=='done'&&cx(me)<boat.x+boat.w+40&&boat.x-cx(me)<760&&
        Math.abs(feet(me)-boat.y)<190&&cx(partner)<boat.endX+260){
@@ -2110,6 +2158,12 @@ function aiInput(dt,me,partner){
   for(const cart of (G.carts||[])){
     if(me.standing===cart){
       if(cart.state==='done')
+        return{left:false,right:true,jumpHeld:true,jumpPressed:true};
+      // hop out for a star arc on the hill (safe speed), chute catches her
+      const starNear=G.stars.some(st=>!st.got&&st.x>cx(me)+30&&st.x<cx(me)+150&&
+        st.y<cy(me)-40);
+      if(me===P2&&cart.state==='go'&&starNear&&(cart.v||0)>240&&(cart.v||0)<430&&
+         Math.abs(Math.sin(cart.angle||0))<0.35&&partner.standing===cart)
         return{left:false,right:true,jumpHeld:true,jumpPressed:true};
       return{left:cx(me)>cart.x+cart.w-30,right:cx(me)<cart.x+30,
         jumpHeld:false,jumpPressed:false};
@@ -2584,6 +2638,17 @@ function updateNewMechanics(dt){
 }
 
 /* ================= physics ================= */
+function ny0Track(tr){return tr.pts[0].y}
+function trackPoint(tr,s){
+  s=clamp(s,0,tr.total);
+  let lo=0,hi=tr.cum.length-1;
+  while(lo<hi){const mid=(lo+hi)>>1;if(tr.cum[mid]<s)lo=mid+1;else hi=mid}
+  const i=Math.max(1,lo),seg=Math.max(1,tr.cum[i]-tr.cum[i-1]);
+  const f=clamp((s-tr.cum[i-1])/seg,0,1);
+  const a=tr.pts[i-1],b=tr.pts[i];
+  return{x:lerp(a.x,b.x,f),y:lerp(a.y,b.y,f),
+    dx:(b.x-a.x)/seg,dy:(b.y-a.y)/seg};
+}
 function updatePlatforms(dt){
   for(const p of G.platforms){
     const ox=p.x,oy=p.y;
@@ -2623,50 +2688,107 @@ function updatePlatforms(dt){
       }
     }
     if(p.type==='boat'){
+      /* v28 boat feel: waves bob/tilt, sail fills when both lean right
+         (fast), both lean left = brake, wake + bow splash, rocks are
+         telegraphed by foam and only bounce you if you hit them fast,
+         whirlpool currents shove the boat along. */
       const riders=[P1,P2].filter(q=>q.standing===p);
       const partnerBeyond=[P1,P2].some(q=>cx(q)>p.endX);
       if(p.state==='wait'&&(riders.length===2||(riders.length===1&&partnerBeyond))){
-        p.state='go';AudioSys.splash();toast('🛶 船出發啦！一起往右傾斜加速');
+        p.state='go';AudioSys.splash();toast('🛶 船出發啦！右傾加速、左傾煞車');
         say('船動啦，一起傾斜！',1.8);}
+      let lean=0;
       if(p.state==='go'){
-        let lean=0;
         for(const q of riders){const inp=q===P1?(G.lastIn1||{}):(G.lastIn2||{});
           if(inp.right)lean++;if(inp.left)lean--}
-        const target=riders.length?clamp(150+lean*58,62,238):0;
-        p.vx=lerp(p.vx||0,target,Math.min(1,dt*2.2));
+        p.lean=lerp(p.lean||0,lean,Math.min(1,dt*4));
+        const target=riders.length?clamp(118+lean*92,30,305):0;
+        p.vx=lerp(p.vx||0,target,Math.min(1,dt*1.7));
+        // whirlpool current zones push the boat (and wobble it)
+        p.whirlT=Math.max(0,(p.whirlT||0)-dt);
+        for(const w of (p.whirls||[])){
+          if(Math.abs(p.x+p.w/2-w.x)<w.r){
+            p.vx+=w.dir*85*dt;
+            if(p.whirlT<=0){p.whirlT=2.4;say('漩渦推著船走！',1.4);
+              AudioSys.splash()}}}
         p.x+=p.vx*dt;
         p.rockCd=Math.max(0,(p.rockCd||0)-dt);
         for(const r of G.rocks){
           r.hitCd=Math.max(0,(r.hitCd||0)-dt);
-          if(p.rockCd<=0&&r.hitCd<=0&&(p.vx||0)>168&&p.x+p.w>r.x-r.r&&p.x<r.x+r.r){
-            p.x=r.x-r.r-p.w;p.vx=-95;p.rockCd=1.1;r.hitCd=1.4;
-            AudioSys.splash();G.shake=Math.max(G.shake,5);puff(r.x,r.y-10,14);
-            toast('🪨 太快撞到礁石啦！往左傾斜放慢，慢慢就能過去');
+          if(p.rockCd<=0&&r.hitCd<=0&&(p.vx||0)>192&&p.x+p.w>r.x-r.r&&p.x<r.x+r.r){
+            p.x=r.x-r.r-p.w;p.vx=-78;p.rockCd=1.1;r.hitCd=1.4;
+            AudioSys.splash();G.shake=Math.max(G.shake,5);puff(r.x,r.y-10,16);
+            toast('🪨 太快撞到礁石啦！左傾煞車慢慢過');
             say('撞到礁石了！',1.4);
           }
         }
+        // wake + bow splash scale with speed
+        if((p.vx||0)>70&&Math.random()<dt*(p.vx/9))
+          G.particles.push({x:p.x+6,y:(p.waterY||p.y+40)-2,
+            vx:-40-Math.random()*70,vy:-30-Math.random()*70,
+            life:0.55,t:0,r:3.4,col:'rgba(225,248,255,0.95)',grav:260});
+        if((p.vx||0)>215&&Math.random()<dt*22)
+          G.particles.push({x:p.x+p.w-8,y:(p.waterY||p.y+40)-4,
+            vx:60+Math.random()*90,vy:-90-Math.random()*90,
+            life:0.5,t:0,r:3,col:'rgba(255,255,255,0.95)',grav:320});
+        if(Math.random()<dt*0.35)AudioSys.boatCreak();
         if(p.x>=p.endX){p.x=p.endX;p.vx=0;p.state='done';
           toast('🛶 靠岸啦，上岸吧！');AudioSys.splash()}
       }
-      p.y=p.homeY+Math.sin(G.time*2.1+(p.bob||0))*4;
-      p.angle=clamp((p.vx||0)/900,-0.05,0.16);
+      p.sail=lerp(p.sail==null?0.4:p.sail,
+        p.state==='go'?clamp(0.35+(p.vx||0)/255,0.35,1.15):0.4,Math.min(1,dt*2.4));
+      const wave=Math.sin(G.time*2.3+(p.bob||0))*5+Math.sin(G.time*3.7+(p.bob||0)*2)*2.4;
+      p.y=p.homeY+wave-clamp((p.vx||0)/300,0,1)*5;
+      p.angle=Math.sin(G.time*2.1+(p.bob||0))*0.045
+        +clamp((p.lean||0)*0.055,-0.11,0.11)+clamp((p.vx||0)/2600,0,0.09);
     }
     if(p.type==='cart'){
+      /* v28 coaster thrill: chain-lift climb (clickety, slow), gravity
+         drop (fast, whoosh, speed lines), loop with riders glued in,
+         banked angle from track tangent. Jump out = parachute. */
       const riders=[P1,P2].filter(q=>q.standing===p);
-      if(p.state==='wait'&&riders.length){
-        p.state='go';AudioSys.coaster();toast('🎢 雲霄飛車出發！');say('咻——好快！',1.6);}
+      const partnerBeyond=[P1,P2].some(q=>cx(q)>p.endX);
+      if(p.state==='wait'&&(riders.length===2||(riders.length===1&&partnerBeyond))){
+        p.state='go';p.v=130;AudioSys.coaster();
+        toast('🎢 雲霄飛車出發！抓緊啦');say('要爬高高了……',1.8);}
       if(p.state==='go'){
-        const bothLeft=[P1,P2].every(q=>cx(q)<p.x-420);
-        const target=riders.length?0.155:(bothLeft?0:0.045);
-        p.v=lerp(p.v||0,target,Math.min(1,dt*1.8));
-        p.s=clamp((p.s||0)+p.v*dt,0,1);
-        const pts=p.track.pts,fi=p.s*(pts.length-1),i0=Math.min(pts.length-2,Math.floor(fi)),fr=fi-i0;
-        p.x=lerp(pts[i0].x,pts[i0+1].x,fr);
-        p.y=lerp(pts[i0].y,pts[i0+1].y,fr)-8;
-        p.angle=Math.atan2(pts[i0+1].y-pts[i0].y,pts[i0+1].x-pts[i0].x)*0.55;
-        if(Math.random()<dt*24)puff(p.x+8,p.y+18,1);
-        if(p.s>=1){p.state='done';p.v=0;toast('🎢 到站啦！');AudioSys.coaster()}
-      }
+        const here=trackPoint(p.track,p.s||0);
+        const slope=here.dy; // +downhill / -uphill
+        const bothLeft=[P1,P2].every(q=>cx(q)<p.x-520);
+        if(riders.length||!bothLeft){
+          if(slope<-0.28){ // chain lift: slow steady climb + clickety
+            p.v=lerp(p.v||0,168,Math.min(1,dt*2.2));
+            p.clickT=(p.clickT||0)-dt;
+            if(p.clickT<=0){p.clickT=0.16;AudioSys.cartClick()}
+          }else{
+            p.v=(p.v||0)+(1500*slope+46)*dt;      // gravity along slope
+            p.v*=Math.pow(0.90,dt);                // drag
+            p.v=clamp(p.v,150,940);
+          }
+        }else p.v=lerp(p.v||0,0,Math.min(1,dt*2));
+        p.s=clamp((p.s||0)+p.v*dt,0,p.track.total);
+        const pt=trackPoint(p.track,p.s);
+        p.x=pt.x;p.y=pt.y-8;
+        p.angle=Math.atan2(pt.dy,pt.dx);
+        p.topV=Math.max(p.topV||0,p.v||0);
+        // thrill feedback
+        AudioSys.tempoBoost=riders.length?clamp((p.v-260)/620,0,1):0;
+        if(riders.length&&(p.v||0)>520){
+          if(Math.random()<dt*40)G.particles.push({
+            x:p.x+p.w/2+(Math.random()-0.5)*70,y:p.y-30-Math.random()*60,
+            vx:-(p.v*0.75),vy:0,life:0.32,t:0,r:2.6,
+            col:'rgba(255,255,255,0.85)',grav:0});
+          p.whooshT=(p.whooshT||0)-dt;
+          if(p.whooshT<=0){p.whooshT=0.85;AudioSys.cartWhoosh(p.v)}
+          G.shake=Math.max(G.shake,(p.v-520)/420*1.6);
+        }
+        if(riders.length&&!p.scream1&&slope>0.55&&(p.v||0)>430){
+          p.scream1=true;say('啊啊啊——！',1.5);AudioSys.cartWhoosh(p.v)}
+        if(riders.length&&!p.scream2&&Math.abs(Math.sin(p.angle))>0.86&&pt.y<p.track.loopC.y-40){
+          p.scream2=true;say('翻過去啦！啊啊啊！',1.6)}
+        if(p.s>=p.track.total-1){p.state='done';p.v=0;AudioSys.tempoBoost=0;
+          toast('🎢 到站啦！');AudioSys.coaster()}
+      }else AudioSys.tempoBoost=0;
     }
     if(p.type==='floe'||p.type==='lava'){
       const stoodN=[P1,P2].filter(q=>q.standing===p).length;
@@ -2922,6 +3044,10 @@ function stepPlayer(p,inp,dt,speedMul){
       sl.occupant=0;sl.charge=0;sl.aim=0}
   }
   // jumping (coyote + buffer + variable height)
+  if(p.standing&&p.standing.type==='cart'&&p.standing.state==='go'&&
+     !inp.jumpPressed&&!inp.jumpHeld){
+    p.grounded=true;p.coyote=0.16;return; // glued in cart, even upside down
+  }
   if(inp.jumpPressed)p.jumpBuf=0.18;else p.jumpBuf-=dt;
   if(p.grounded)p.coyote=0.16;else p.coyote-=dt;
   const partner=p===P1?P2:P1;
@@ -3882,25 +4008,24 @@ function syncRescueUI(){
   const mine=myPlayerNum();
   const dCh=CHARS[r.dangler===1?G.char1:G.char2];
   let prompt;
-  if(G.mode==='2p')prompt='<span class="tease">好好自救啊～快爬～</span>'+dCh.emoji+'看準<span class="gold">金色區</span>按「爬！」，上面的人按住「拉住！」';
-  else if(mine===r.dangler)prompt='<span class="tease">好好自救啊～快爬～</span>看準<span class="gold">金色區</span>按「爬！」，左右盪靠近平台';
-  else if(!r.brace&&(r.age||0)>1.4)prompt='<span class="tease">拉住啊，他在自救欸！</span>按住「拉住！」別放手';
-  else prompt='拉住他！看'+(G.mode==='ai'?'奶茶':'他')+'<span class="tease">好好自救～</span>按住「拉住！」別放手';
-  if(r.tutorial)prompt+='（第一次）';
+  if(G.mode==='2p')prompt='<span class="tease">好好自救啊～快爬～</span>'+dCh.emoji+'看準<span class="gold">金色</span>按「爬！」';
+  else if(mine===r.dangler)prompt='<span class="tease">好好自救啊～快爬～</span>看準<span class="gold">金色</span>按「爬！」';
+  else if(!r.brace&&(r.age||0)>1.4)prompt='<span class="tease">拉住啊，他在自救欸！</span>按住「拉住！」';
+  else prompt='拉住他！看'+(G.mode==='ai'?'奶茶':'他')+'<span class="tease">好好自救～</span>';
   const pr=$('rescuePrompt');
-  if(pr._html!==prompt){pr.innerHTML=prompt;pr._html=prompt}
+  if(pr._html!==prompt){pr.innerHTML=prompt;pr._html=prompt;pr._fitKey=null}
+  fitOneLine(pr,VH<380?14.5:17.5,11,Math.min(540,VW-16)-30);
   if(r.fbT>0&&r.fbKind){
     fb.textContent=r.fbLine||(r.fbKind==='perfect'?'✨ 完美！':r.fbKind==='good'?'快快上來呀～':'看來你喜歡被吊著～');
     fb.className=r.fbKind;
-    const base=VH<380?30:42,len=Math.max(4,fb.textContent.length);
-    fb.style.fontSize=Math.min(base,Math.floor(VW*0.88/(len*1.02+1.3)))+'px';
+    fitOneLine(fb,VH<380?28:35,14,VW*0.80);
     // sit just below the prompt panel so the needle bar is never covered
     fb.style.top=(ui.getBoundingClientRect().bottom+(VH<380?36:48))+'px';
     // sticker pop: overshoot bounce in, playful tilt, gentle float + fade out
     const age=1.1-r.fbT;
     let sc;
-    if(age<0.16)sc=0.55+(age/0.16)*0.62;                    // 0.55 → 1.17 overshoot
-    else if(age<0.34)sc=1.17-((age-0.16)/0.18)*0.17;       // settle to 1
+    if(age<0.16)sc=0.6+(age/0.16)*0.5;                      // 0.6 → 1.10 overshoot
+    else if(age<0.34)sc=1.10-((age-0.16)/0.18)*0.10;       // settle to 1
     else sc=1;
     const tilt=r.fbKind==='miss'
       ?Math.sin(age*26)*4.5*Math.exp(-age*4.5)              // wobbly shake
@@ -3919,6 +4044,20 @@ function update(dt){
   for(const p of[P1,P2])if(p.standing){
     p.x+=p.standing.dx;p.y+=p.standing.dy;
     if(p.standing.type==='conveyor')p.x+=p.standing.belt*dt;
+    // v28: riders are glued into the coaster cart (loop!) at their seat;
+    // jumping out opens the parachute so a missed rejoin is forgiving.
+    if(p.standing.type==='cart'&&p.standing.state==='go'){
+      const cart=p.standing;
+      if(p.cartSeat==null||p.cartRef!==cart){
+        p.cartRef=cart;p.cartSeat=clamp(cx(p)-cart.x,34,cart.w-34)}
+      const jumpNow=p===P1?jumpQueued.p1:jumpQueued.p2;
+      if(!jumpNow){
+        p.x=cart.x+p.cartSeat-p.w/2;p.y=cart.y-p.h+6;
+        p.vx=Math.cos(cart.angle||0)*(cart.v||0);
+        p.vy=Math.sin(cart.angle||0)*(cart.v||0);
+        p.grounded=true;p.face=1;
+      }else if((cart.v||0)>300){p.chute=true;p.cartSeat=null;p.cartRef=null}
+    }else if(p.standing.type!=='cart'){p.cartSeat=null;p.cartRef=null}
   }
   let in1,in2;
   if(G.mode==='online'){in1=humanInput('online');in2=Net.guestInput;
@@ -3963,6 +4102,9 @@ function update(dt){
   const sep=dist(cx(P1),cy(P1),cx(P2),cy(P2));
   let zoom=targetZoom(VW,VH,sep,Math.abs(cy(P1)-cy(P2)));
   if(windActive())zoom*=1-0.03*G.windState.strength; // gust: slight zoom-out
+  const fastCart=(G.carts||[]).find(c=>c.state==='go'&&(c.v||0)>520&&
+    [P1,P2].some(q=>q.standing===c));
+  if(fastCart)zoom*=1-0.13*clamp(((fastCart.v||0)-520)/420,0,1); // drop: pull back
   const k=1-Math.pow(0.0015,dt);
   G.cam.x=lerp(G.cam.x,mx+55,k);G.cam.y=lerp(G.cam.y,my-25,k);
   G.cam.zoom=lerp(G.cam.zoom,zoom,1-Math.pow(0.01,dt));
@@ -4225,33 +4367,62 @@ function drawPlatform(p,t){
       ctx.fillText(p.crackState!=='solid'?'等它長回來…':r>0.55?'快跳！':
         p.type==='lava'?'🌋 會散掉':'🧊 會裂',p.x+p.w/2,p.y+42);
     }else if(p.type==='boat'){
+      /* v28 boat: bobbing hull, sail fills with speed, flag flutters,
+         speed meter + one-line prompt above the mast. */
       ctx.translate(p.x+p.w/2,p.y+12);ctx.rotate(p.angle||0);
       ctx.translate(-(p.x+p.w/2),-(p.y+12));
+      const sail=p.sail==null?0.4:p.sail;
+      const flap=Math.sin(t*9)*4*(1.2-sail);
       ctx.fillStyle='#8a5a33';ctx.beginPath();
-      ctx.moveTo(p.x+4,p.y);ctx.lineTo(p.x+p.w-4,p.y);
-      ctx.lineTo(p.x+p.w-34,p.y+42);ctx.lineTo(p.x+34,p.y+42);
+      ctx.moveTo(p.x+2,p.y);ctx.lineTo(p.x+p.w-2,p.y);
+      ctx.lineTo(p.x+p.w-36,p.y+44);ctx.lineTo(p.x+36,p.y+44);
       ctx.closePath();ctx.fill();
-      ctx.fillStyle='#c98d54';rr(p.x-3,p.y-7,p.w+6,16,8);ctx.fill();
-      ctx.fillStyle='#ff8fb8';ctx.fillRect(p.x+p.w/2-3,p.y-72,6,66);
+      ctx.fillStyle='#a06a3a';rr(p.x+16,p.y+12,p.w-32,9,4);ctx.fill();
+      ctx.fillStyle='#c98d54';rr(p.x-4,p.y-8,p.w+8,17,8);ctx.fill();
+      ctx.fillStyle='#ff8fb8';ctx.fillRect(p.x+p.w/2-3,p.y-84,6,78);
       ctx.fillStyle='#fff7e8';ctx.beginPath();
-      ctx.moveTo(p.x+p.w/2+4,p.y-70);ctx.lineTo(p.x+p.w/2+52,p.y-24);
-      ctx.lineTo(p.x+p.w/2+4,p.y-24);ctx.closePath();ctx.fill();
+      ctx.moveTo(p.x+p.w/2+5,p.y-82);
+      ctx.quadraticCurveTo(p.x+p.w/2+5+58*sail,p.y-56+flap,
+        p.x+p.w/2+5+50*sail,p.y-26);
+      ctx.lineTo(p.x+p.w/2+5,p.y-26);ctx.closePath();ctx.fill();
+      ctx.strokeStyle='rgba(200,150,90,0.8)';ctx.lineWidth=2;ctx.stroke();
+      ctx.fillStyle='#ff6b6b';ctx.beginPath();
+      ctx.moveTo(p.x+p.w/2+3,p.y-84);
+      ctx.quadraticCurveTo(p.x+p.w/2+24,p.y-88+flap,p.x+p.w/2+34,p.y-80+flap);
+      ctx.quadraticCurveTo(p.x+p.w/2+18,p.y-74,p.x+p.w/2+3,p.y-72);
+      ctx.closePath();ctx.fill();
       ctx.font='20px sans-serif';ctx.textAlign='center';
-      ctx.fillText('🛶',p.x+p.w/2-42,p.y-18);
-      ctx.font='900 14px sans-serif';ctx.fillStyle='#fff';
+      ctx.fillText('🛶',p.x+p.w/2-46,p.y-16);
+      ctx.restore();ctx.save();
+      ctx.font='900 14px sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff';
       ctx.lineWidth=4;ctx.strokeStyle='rgba(30,60,90,0.75)';
-      const bl=p.state==='wait'?'兩人都上船！':p.state==='done'?'靠岸啦':'一起傾斜 →';
-      ctx.strokeText(bl,p.x+p.w/2,p.y-88);ctx.fillText(bl,p.x+p.w/2,p.y-88);
+      const bl=p.state==='wait'?'兩人都上船！':p.state==='done'?'靠岸啦':
+        (p.vx||0)>215?'好快！左傾煞車':'右傾加速・左傾煞車';
+      ctx.strokeText(bl,p.x+p.w/2,p.y-122);ctx.fillText(bl,p.x+p.w/2,p.y-122);
+      if(p.state==='go'){ // speed meter
+        const mw=110,mx=p.x+p.w/2-mw/2,my=p.y-114;
+        ctx.fillStyle='rgba(20,50,80,0.55)';rr(mx,my,mw,9,5);ctx.fill();
+        ctx.fillStyle=(p.vx||0)>215?'#ff9d5c':'#6fe89a';
+        rr(mx,my,mw*clamp((p.vx||0)/305,0,1),9,5);ctx.fill();
+      }
     }else{ // coaster cart
       ctx.translate(p.x+p.w/2,p.y+10);ctx.rotate(p.angle||0);
       ctx.translate(-(p.x+p.w/2),-(p.y+10));
-      ctx.fillStyle='#e8506b';rr(p.x,p.y-16,p.w,38,14);ctx.fill();
-      ctx.fillStyle='#ffd166';rr(p.x-3,p.y-22,p.w+6,15,7);ctx.fill();
+      ctx.fillStyle='#e8506b';rr(p.x,p.y-18,p.w,40,14);ctx.fill();
+      ctx.fillStyle='#c93a55';rr(p.x+8,p.y-6,p.w-16,20,9);ctx.fill();
+      ctx.fillStyle='#ffd166';rr(p.x-3,p.y-24,p.w+6,15,7);ctx.fill();
       ctx.fillStyle='#5b3a7d';
       ellipse(p.x+34,p.y+30,15,15);ellipse(p.x+p.w-34,p.y+30,15,15);
       ctx.fillStyle='#fff';ellipse(p.x+34,p.y+30,6,6);ellipse(p.x+p.w-34,p.y+30,6,6);
+      ctx.strokeStyle='#5b3a7d';ctx.lineWidth=3;
+      const wa=t*((p.v||0)/26);
+      for(const wx of[p.x+34,p.x+p.w-34]){
+        ctx.beginPath();ctx.moveTo(wx+Math.cos(wa)*11,p.y+30+Math.sin(wa)*11);
+        ctx.lineTo(wx-Math.cos(wa)*11,p.y+30-Math.sin(wa)*11);ctx.stroke()}
       ctx.font='900 15px sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff';
-      ctx.fillText(p.state==='wait'?'🎢 跳進來！':p.state==='done'?'到站啦':'🎢 咻——',p.x+p.w/2,p.y+4);
+      ctx.fillText(p.state==='wait'?'🎢 跳進來！':p.state==='done'?'到站啦':
+        (p.v||0)>560?'🎢 啊啊啊——':(p.v||0)>300?'🎢 咻——':'🎢 爬高高…',
+        p.x+p.w/2,p.y+5);
     }
     ctx.globalAlpha=1;ctx.restore();return;
   }
@@ -4470,7 +4641,18 @@ function drawWorld(t){
     ctx.font='900 16px sans-serif';ctx.textAlign='center';ctx.fillStyle='#eaf9ff';
     ctx.fillText('🌊 水面・掉下去回檢查點',(z.x0+z.x1)/2,z.y+52);
   }
+  for(const b of (G.boats||[]))for(const w of (b.whirls||[])){
+    ctx.strokeStyle='rgba(220,250,255,0.85)';ctx.lineWidth=3.5;ctx.lineCap='round';
+    for(let i=0;i<3;i++){const rr0=16+i*17,a0=t*2.6+i*2.1;
+      ctx.beginPath();ctx.ellipse(w.x,(G.waterY||w.y||0)+16,rr0,rr0*0.34,0,a0,a0+4.2);ctx.stroke()}
+    ctx.font='900 14px sans-serif';ctx.textAlign='center';ctx.fillStyle='#eaf9ff';
+    ctx.fillText('🌀 漩渦',w.x,(G.waterY||0)+86);
+  }
   for(const r of (G.rocks||[])){
+    // foam warning ring so rocks are telegraphed
+    ctx.strokeStyle='rgba(255,255,255,0.9)';ctx.lineWidth=3.5;ctx.lineCap='round';
+    for(let i=0;i<3;i++){const a0=t*3+i*2.1;
+      ctx.beginPath();ctx.ellipse(r.x,r.y+16,r.r+12+i*7,(r.r+12+i*7)*0.3,0,a0,a0+3.6);ctx.stroke()}
     ctx.fillStyle='#6d6a80';ctx.beginPath();
     ctx.moveTo(r.x-r.r,r.y+18);ctx.lineTo(r.x-r.r*0.45,r.y-r.r*0.75);
     ctx.lineTo(r.x+r.r*0.25,r.y-r.r);ctx.lineTo(r.x+r.r,r.y+16);
@@ -4479,29 +4661,32 @@ function drawWorld(t){
     ctx.font='15px sans-serif';ctx.textAlign='center';ctx.fillText('🪨',r.x,r.y-2);
   }
   for(const tr of (G.tracks||[])){
-    ctx.strokeStyle='#8a76b8';ctx.lineWidth=7;ctx.lineCap='round';
-    ctx.beginPath();let pen=false;
-    for(let k=0;k<=60;k++){const f=k/60;
-      const inGap=tr.gaps.some(([a,b])=>f>a&&f<b);
-      const fi=f*(tr.pts.length-1),i0=Math.min(tr.pts.length-2,Math.floor(fi)),fr=fi-i0;
-      const x=lerp(tr.pts[i0].x,tr.pts[i0+1].x,fr);
-      const y=lerp(tr.pts[i0].y,tr.pts[i0+1].y,fr)+24;
-      if(inGap){pen=false;continue}
-      if(!pen){ctx.moveTo(x,y);pen=true}else ctx.lineTo(x,y)}
-    ctx.stroke();
-    ctx.strokeStyle='rgba(255,255,255,0.75)';ctx.lineWidth=3;
-    for(let k=0;k<=30;k++){const f=k/30;
-      if(tr.gaps.some(([a,b])=>f>a&&f<b))continue;
-      const fi=f*(tr.pts.length-1),i0=Math.min(tr.pts.length-2,Math.floor(fi)),fr=fi-i0;
-      const x=lerp(tr.pts[i0].x,tr.pts[i0+1].x,fr);
-      const y=lerp(tr.pts[i0].y,tr.pts[i0+1].y,fr)+24;
-      ctx.beginPath();ctx.moveTo(x,y+4);ctx.lineTo(x,y+34);ctx.stroke()}
+    /* v28 track: double rail + ties + supports, loop included */
+    const sample=f=>trackPoint(tr,f*tr.total);
+    ctx.strokeStyle='rgba(90,70,140,0.55)';ctx.lineWidth=5;ctx.lineCap='round';
+    for(let k=0;k<=36;k++){const pt=sample(k/36);
+      if(pt.y>ny0Track(tr)+190)continue;
+      ctx.beginPath();ctx.moveTo(pt.x,pt.y+30);ctx.lineTo(pt.x,pt.y+150);ctx.stroke()}
+    for(const off of[16,30]){
+      ctx.strokeStyle=off===16?'#8a76b8':'#6d5a9e';ctx.lineWidth=off===16?6:5;
+      ctx.lineCap='round';ctx.beginPath();
+      for(let k=0;k<=140;k++){const pt=sample(k/140);
+        const nx=-pt.dy,ny2=pt.dx;
+        const x=pt.x+nx*off,y=pt.y+ny2*off+8;
+        if(k===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}
+      ctx.stroke();
+    }
+    ctx.strokeStyle='rgba(255,255,255,0.8)';ctx.lineWidth=3.4;
+    for(let k=0;k<=64;k++){const pt=sample(k/64);
+      const nx=-pt.dy,ny2=pt.dx;
+      ctx.beginPath();
+      ctx.moveTo(pt.x+nx*12,pt.y+ny2*12+8);
+      ctx.lineTo(pt.x+nx*34,pt.y+ny2*34+8);ctx.stroke()}
     ctx.font='900 15px sans-serif';ctx.textAlign='center';ctx.fillStyle='#fff';
     ctx.lineWidth=4;ctx.strokeStyle='rgba(70,45,110,0.8)';
-    ctx.strokeText('🎢 軌道斷掉的地方車會飛過去',(tr.x0+tr.x1)/2,
-      Math.min(...tr.pts.map(q=>q.y))-58);
-    ctx.fillText('🎢 軌道斷掉的地方車會飛過去',(tr.x0+tr.x1)/2,
-      Math.min(...tr.pts.map(q=>q.y))-58);
+    const signY=Math.min(...tr.pts.map(q=>q.y))-54;
+    ctx.strokeText('🎢 抓緊啦！會翻一圈',(tr.x0+tr.x1)/2,signY);
+    ctx.fillText('🎢 抓緊啦！會翻一圈',(tr.x0+tr.x1)/2,signY);
   }
   for(const p of G.platforms)drawPlatform(p,t);
   // start / checkpoint / goal markers
@@ -5085,6 +5270,9 @@ function drawChar(p,t,kind){
     tilt+=Math.sin(t*9)*0.05-Math.max(0,p.heaveT)*0.35;
   if(G.state==='falling')tilt+=Math.sin(t*9+(p===P2?1.6:0))*0.32;
   if(p.windLean)tilt+=p.windLean*0.24+Math.sin(t*19)*0.045*Math.abs(p.windLean);
+  if(p.standing&&p.standing.type==='cart')tilt+=(p.standing.angle||0)*0.85;
+  if(p.standing&&p.standing.type==='boat')tilt+=(p.standing.angle||0)*1.4
+    +clamp((p.standing.vx||0)/1400,0,0.16);
   const sq=clamp(p.squash,-0.55,0.55);
   let sx=(1+sq*0.5),sy=(1-sq*0.55)+breathe;
   if(pose==='jump'){const st=clamp(-p.vy/5200,0,0.13);sy+=st;sx-=st*0.55}
@@ -6450,8 +6638,8 @@ function sendSnapshot(){
       ropeMul:Math.round((G.ropeMul||1)*100)/100,
       ropeMulT:Math.round((G.ropeMulT||0)*10)/10},
     ladders:[P1.ladder?1:0,P2.ladder?1:0],
-    boats:(G.boats||[]).map(b=>[Math.round(b.x),Math.round(b.y),b.state,Math.round(b.vx||0)]),
-    carts:(G.carts||[]).map(c=>[Math.round(c.x),Math.round(c.y),c.state,Math.round((c.s||0)*1000)/1000]),
+    boats:(G.boats||[]).map(b=>[Math.round(b.x),Math.round(b.y),b.state,Math.round(b.vx||0),Math.round((b.angle||0)*100)/100,Math.round((b.sail||0)*100)/100]),
+    carts:(G.carts||[]).map(c=>[Math.round(c.x),Math.round(c.y),c.state,Math.round((c.s||0)*10)/10,Math.round(c.v||0),Math.round((c.angle||0)*100)/100]),
     cracks:G.platforms.filter(q=>q.type==='floe'||q.type==='lava')
       .map(q=>[q.solidNow?1:0,Math.round(q.alpha*100)/100,Math.round(q.y),
         Math.round((q.crackT||0)*100)/100,q.crackState==='solid'?1:0]),
@@ -6544,9 +6732,11 @@ function applySnapshot(snap){
   }
   if(snap.ladders){P1.climbing=!!snap.ladders[0];P2.climbing=!!snap.ladders[1]}
   if(snap.boats)snap.boats.forEach((v,i)=>{const b=(G.boats||[])[i];
-    if(b){b.x=v[0];b.y=v[1];b.state=v[2];b.vx=v[3]}});
+    if(b){b.x=v[0];b.y=v[1];b.state=v[2];b.vx=v[3];
+      if(v[4]!=null)b.angle=v[4];if(v[5]!=null)b.sail=v[5]}});
   if(snap.carts)snap.carts.forEach((v,i)=>{const c=(G.carts||[])[i];
-    if(c){c.x=v[0];c.y=v[1];c.state=v[2];c.s=v[3]}});
+    if(c){c.x=v[0];c.y=v[1];c.state=v[2];c.s=v[3];
+      if(v[4]!=null)c.v=v[4];if(v[5]!=null)c.angle=v[5]}});
   if(snap.cracks){const cls=G.platforms.filter(q=>q.type==='floe'||q.type==='lava');
     snap.cracks.forEach((v,i)=>{const q=cls[i];
       if(q){q.solidNow=!!v[0];q.alpha=v[1];q.y=v[2];q.crackT=v[3];
