@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>繩命共同體｜雙人綁繩跑酷</title>
-<!-- tied-parkour v29 octopus boss weapon fight: bow + spear, 5 hits to win, 3 team hearts --><style>
+<!-- tied-parkour v30 windmill usability: wide sticky blades, slow bottom boarding, clear prompts + v29 boss --><style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#2b2140;
     font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
@@ -804,7 +804,7 @@ function writeSession(o){
 function myCharNow(){
   return G.mode==='online'?(Net.role==='guest'?G.char2:G.char1):G.char1;
 }
-const GEN_VER=9; // v29 boss weapon fight arena; older resume saves restart the level (boss restarts fresh)
+const GEN_VER=10; // v30 windmill geometry; older resume saves restart the level
 function snapshotSession(){
   return {v:1,gen:GEN_VER,mode:G.mode,level:G.level,seed:G.levelSeedSalt,
     keyGot:!!(G.key&&G.key.got),
@@ -1168,7 +1168,7 @@ const MECH={
  size:{label:'變大變小',intro:'🍄✨ 紅色大蘑菇吃了會變大，可以撞碎裂開的石頭；藍色小蘑菇吃了會變小，可以鑽進小洞拿星星。效果一下子就沒了，兩個人各吃各的。'},
  cloud:{label:'雲朵平台',intro:'☁️ 雲朵會消失，快跳！站上去雲就會變薄下沉，大約一秒多就散掉，兩個人站同一朵散得更快。過幾秒雲會長回來，不要在雲上等夥伴喔。'},
  ladder:{label:'爬梯子',intro:'🪜 梯子是真的可以爬的！走進梯子、按住跳就會往上爬，放開就停住，左右按可以離開梯子，爬到頂會自己跳上平台。'},
- windmill:{label:'風車葉片',intro:'🎡 大風車慢慢轉，跳上葉片站好，它會載你上去，到最高點跳到平台上。不要怕，葉片很寬很好站。'},
+ windmill:{label:'風車葉片',intro:'🎡 站上風葉，騎到上面跳過去！葉片到下面會放慢，站上彩色寬站台就會黏穩跟著上去；到上面往右跳到大平台。旁邊也有梯子可以爬。'},
  boat:{label:'小船',intro:'🛶 小船！兩個人都站上船，船會自己往前漂。一起往右傾斜帆就張滿加速、往左傾斜煞車；礁石前有白泡沫，太快撞到會彈開，漩渦會推著船走。掉進水裡會回檢查點。'},
  floe:{label:'浮冰',intro:'🧊 浮冰！站久了會裂，兩個人站同一塊裂更快，快跳到下一塊。掉下去就回檢查點。'},
  coaster:{label:'雲霄飛車',intro:'🎢 雲霄飛車！跳進車裡抓緊：慢慢爬上高坡，然後咻——衝下去，還會翻一圈！看到星星可以跳出去拿，降落傘會接住你，再跳回車裡或到站等夥伴。'},
@@ -1799,15 +1799,22 @@ function genLevel(level){
       addStars(p.x+p.w+150,ny-104,3);
       curX=land.x+land.w;curY=ny;
     }else if(mech==='windmill'){
-      const p=addPlat(curX+gap,ny,285,snowIce());
-      const hy=clamp(ny-204,40,430);
-      const mid=addPlat(p.x+p.w+46,ny,215,snowIce());
-      const land=addPlat(mid.x+mid.w+54,hy,340,snowIce());
-      G.windmills.push({x:mid.x+108,y:ny-178,len:142,period:9.5,phase:rng()*6});
+      /* v30 easy windmill: wide boarding dock under the hub, slower
+         11.5s rotation that eases near the bottom, wide sticky blade
+         pads, generous landing. Ladder alternative remains. */
+      const p=addPlat(curX+gap,ny,320,snowIce());
+      const hy=clamp(ny-218,40,430);
+      const mid=addPlat(p.x+p.w+36,ny,252,snowIce());
+      const land=addPlat(mid.x+mid.w+72,hy,400,snowIce());
+      const hubX=mid.x+126;
+      G.windmills.push({x:hubX,y:ny-190,len:150,period:11.5,phase:rng()*6,
+        boardX:hubX,boardY:ny,boardPlat:mid,landX:land.x+92,landY:hy,
+        landPlat:land});
       // real ladder alternative: climb beside the windmill if riding
       // the blades is too hard (windmill stays as the fun route)
-      G.ladders.push({x:mid.x+mid.w-34,yTop:hy,yBot:ny,topDir:1});
-      addStars(p.x+p.w+110,ny-300,3);
+      G.ladders.push({x:mid.x+mid.w-30,yTop:hy,yBot:ny,topDir:1});
+      addStars(hubX-46,ny-318,3);
+      addStars(land.x+54,hy-82,3);
       curX=land.x+land.w;curY=hy;
     }else if(mech==='ladder'){
       /* v20 real ladder segment: high platform you cannot jump to
@@ -1909,7 +1916,7 @@ function genLevel(level){
     if(mech&&segPlats.length){
       const fp=segPlats[0];
       G.props.push({x:fp.x+34,y:fp.baseY,icon:MECH_ICON[mech]||'⭐',
-        label:mech==='sling'?'站上彈弓・按住跳蓄力':mech==='cloud'?'☁️ 雲朵會消失，快跳！':mech==='boat'?'🛶 兩人都上船・右傾加速左傾煞車':mech==='floe'?'🧊 浮冰會裂，快跳！':mech==='coaster'?'🎢 跳進車裡抓緊！':mech==='chute'?'🪂 跳下去，降落傘會開！':MECH[mech].label});
+        label:mech==='sling'?'站上彈弓・按住跳蓄力':mech==='cloud'?'☁️ 雲朵會消失，快跳！':mech==='boat'?'🛶 兩人都上船・右傾加速左傾煞車':mech==='floe'?'🧊 浮冰會裂，快跳！':mech==='coaster'?'🎢 跳進車裡抓緊！':mech==='chute'?'🪂 跳下去，降落傘會開！':mech==='windmill'?'站上風葉，騎到上面跳過去！':MECH[mech].label});
       if(G.stars.length===starIdx0)
         addStars((segX0+curX)/2-46,Math.min(...segPlats.map(q=>q.baseY))-88,3);
     }
@@ -1994,6 +2001,17 @@ function respawn(snapCam){
   if(snapCam){G.cam.x=cx(P1)+40;G.cam.y=cp.y-90}
 }
 function topAt(p,x){ if(p.type==='seesaw')return p.y+Math.tan(p.angle)*(x-(p.x+p.w/2)); return p.y }
+/* v30 windmill angle: 11.5s period, angular speed eases to ~48%
+   whenever a blade passes the bottom boarding point (and the top
+   jump-off point), so boarding/jumping windows are much wider. */
+function windmillAngle(wm,time){
+  const raw=(time===undefined?G.time:time)*(Math.PI*2/wm.period)+wm.phase;
+  return raw-0.13*Math.sin(4*(raw-Math.PI/2));
+}
+function windmillTipCenter(wm,i,time){
+  const a=windmillAngle(wm,time)+i*Math.PI/2;
+  return{x:wm.x+Math.cos(a)*wm.len,y:wm.y+Math.sin(a)*wm.len,angle:a};
+}
 function say(text,t){G.bubble.text=text;G.bubble.t=t||2.2}
 let toastTimer=null;
 /* v28: one-line auto-fit — text never wraps; font shrinks to fit the
@@ -2301,30 +2319,50 @@ function aiInput(dt,me,partner){
     if(sh.x>cx(me)-170&&sh.x-cx(me)<380&&Math.abs(p_sizeDiff(me,want))>0.05&&
        Math.abs(feet(me)-sh.y)<90){targetX=sh.x;break}
   }
-  // windmill: jump onto a low tip, ride up, jump off at top
-  if(me.standing&&me.standing.type==='windmillTip'){
-    const tip=me.standing;
-    const wm=G.windmills[0];
-    if(wm&&tip.baseY<wm.y-wm.len*0.30&&cx(me)>wm.x-30){
-      out.right=true;out.jumpPressed=true;ai.jumpHoldT=0.38;return out;
-    }
-    // ladder beside this windmill: hop off low toward the ladder route
-    const ld=(G.ladders||[]).find(l=>wm&&Math.abs(l.x-wm.x)<340);
-    if(ld&&tip.baseY>wm.y+wm.len*0.45&&cx(me)<ld.x-40){
-      out.right=true;out.jumpPressed=true;ai.jumpHoldT=0.22;return out;
-    }
-    return{left:false,right:false,jumpHeld:false,jumpPressed:false};
-  }
-  if(targetX===null&&G.windmills.length&&
-     !(G.ladders||[]).some(ld=>Math.abs(ld.x-G.windmills[0].x)<340&&
-       cx(me)<ld.x+60&&feet(me)>ld.yTop+80)){
-    const wm=G.windmills[0];
-    if(wm.x>cx(me)-60&&wm.x-cx(me)<460&&me.grounded){
-      const lowTip=(G.windmillTips||[]).filter(t2=>t2.baseY>wm.y+wm.len*0.55)
-        .sort((a,b)=>Math.abs(a.x-cx(me))-Math.abs(b.x-cx(me)))[0];
-      if(lowTip){targetX=lowTip.x+38;
-        if(Math.abs(cx(me)-(lowTip.x+38))<120){out.jumpPressed=true;ai.jumpHoldT=0.3}}
-      else targetX=wm.x-190; // wait for a blade to come down
+  /* v30 windmill AI: board the wide slow blade, stay glued, jump
+     off upper-right toward the landing. Waits on the dock for the
+     partner instead of racing; if the partner chose the ladder,
+     follow the ladder route instead. */
+  ai.windmillRoute=false;
+  if((me.windmillJumpT||0)>0&&!me.grounded)
+    return{left:false,right:true,jumpHeld:true,jumpPressed:false};
+  {
+    const wm=(G.windmills||[]).find(w=>cx(me)<w.landX+260&&cx(me)>w.x-760);
+    if(wm){
+      const partnerOnBlade=partner.standing&&partner.standing.type==='windmillTip';
+      const partnerPast=cx(partner)>wm.landX-40&&feet(partner)<wm.landY+70;
+      const partnerLadder=partner.ladder&&Math.abs(partner.ladder.x-wm.x)<340;
+      if(me.standing&&me.standing.type==='windmillTip'){
+        ai.windmillRoute=true;
+        const tip=me.standing,tcX=tip.x+tip.w/2;
+        if(tcX>wm.x-16&&tip.y<wm.y-104){
+          return{left:false,right:true,jumpHeld:true,jumpPressed:true};
+        }
+        return{left:false,right:false,jumpHeld:false,jumpPressed:false};
+      }
+      const mePast=cx(me)>wm.landX-40&&feet(me)<wm.landY+70;
+      if(!mePast&&!partnerLadder&&targetX===null){
+        ai.windmillRoute=true;
+        if(coop&&cx(partner)<wm.boardX-360&&cx(me)>wm.boardX-190&&
+           !partnerOnBlade&&!partnerPast){
+          targetX=wm.boardX-168; // wait on solid dock for partner
+          if(Math.abs(cx(me)-targetX)<18&&me.grounded)standStill=true;
+        }else{
+          targetX=wm.boardX;
+          if(Math.abs(cx(me)-wm.boardX)<20&&me.grounded)standStill=true;
+          // small hop onto the pad as it sweeps through the dock zone
+          const low=(G.windmillTips||[]).some(t2=>
+            Math.abs(t2.x+t2.w/2-wm.boardX)<86&&
+            t2.y>wm.boardY-72&&t2.y<wm.boardY+6);
+          if(low&&me.grounded&&Math.abs(cx(me)-wm.boardX)<92){
+            out.jumpPressed=true;ai.jumpHoldT=0.30;
+          }
+        }
+      }else if(mePast&&coop&&cx(partner)<wm.landX-120&&
+               Math.abs(cx(me)-(wm.landX+30))<190){
+        targetX=wm.landX+30; // landed first: wait for partner
+        if(Math.abs(cx(me)-targetX)<20&&me.grounded)standStill=true;
+      }
     }
   }
   // clouds (v25): hop to the next cloud/landing right away, never
@@ -2427,7 +2465,7 @@ function aiInput(dt,me,partner){
   const slingRole=targetX!==null&&G.slings.some(sl=>
     Math.abs(targetX-sl.anchorX)<60||Math.abs(targetX-sl.cupX)<60);
   for(const ld of (G.ladders||[])){
-    if(!slingRole&&Math.abs(feet(me)-ld.yBot)<70&&Math.abs(cx(me)-ld.x)<190&&
+    if(!slingRole&&!ai.windmillRoute&&Math.abs(feet(me)-ld.yBot)<70&&Math.abs(cx(me)-ld.x)<190&&
        (cy(partner)<ld.yTop+40||targetX===null||targetX>ld.x-40)){
       if(Math.abs(cx(me)-ld.x)>16)
         return{left:cx(me)>ld.x,right:cx(me)<ld.x,jumpHeld:false,jumpPressed:false};
@@ -2439,7 +2477,7 @@ function aiInput(dt,me,partner){
      wait at safe spots, respect rope tension, hurry only to catch up. */
   if(coop&&targetX!==null){
     const lead=cx(me)-cx(partner);
-    const danger=me.standing&&['cloud','vanish','floe','lava','boat','cart'].includes(me.standing.type);
+    const danger=me.standing&&['cloud','vanish','floe','lava','boat','cart','windmillTip'].includes(me.standing.type);
     const balanceHelp=me.standing&&me.standing.type==='seesaw'&&me.standing.balance;
     const platesHelp=G.gate&&!G.gate.latched&&cx(me)>G.plates[0].x-520;
     const letterHelp=G.openDoor&&(G.letters||[]).some(l=>!l.got&&
@@ -2447,7 +2485,8 @@ function aiInput(dt,me,partner){
       Math.abs(l.x-cx(partner))<480);
     const mechHelp=platesHelp||letterHelp||
       G.boxes.some(b=>Math.abs(targetX-b.x)<260)||
-      G.slings.some(sl=>Math.abs(targetX-sl.anchorX)<60||Math.abs(targetX-sl.cupX)<60||Math.abs(targetX-sl.landX)<60);
+      G.slings.some(sl=>Math.abs(targetX-sl.anchorX)<60||Math.abs(targetX-sl.cupX)<60||Math.abs(targetX-sl.landX)<60)||
+      (ai.windmillRoute&&G.windmills.some(w=>Math.abs(targetX-w.boardX)<190||Math.abs(targetX-w.landX)<190));
     if(G.special==='tower'){
       // vertical leash: don't climb far above the partner
       if(cy(partner)-cy(me)>270&&me.grounded&&!danger){
@@ -2844,21 +2883,41 @@ function updatePlatforms(dt){
     }
     p.dx=p.x-ox;p.dy=p.y-oy;
   }
-  // windmill blade tips as rideable pads
+  // v30 windmill blade pads: wide (128px), slow bottom, sticky ride
   G.windmillTips=[];
   for(const wm of G.windmills){
     for(let i=0;i<4;i++){
-      const a=G.time*(Math.PI*2/wm.period)+wm.phase+i*Math.PI/2;
-      const tx=wm.x+Math.cos(a)*wm.len,ty=wm.y+Math.sin(a)*wm.len;
-      const prev=wm['tip'+i]||{x:tx,y:ty};
-      const tip={x:tx-48,y:ty,w:96,h:16,type:'windmillTip',solidNow:true,
-        baseX:tx-48,baseY:ty,dx:tx-48-prev.x,dy:ty-prev.y,angle:0,seed:0,alpha:1};
-      wm['tip'+i]={x:tx-38,y:ty};
-      G.windmillTips.push(tip);
-      // keep standing players glued to their tip
-      for(const p of[P1,P2])if(p.standing&&p.standing.type==='windmillTip'&&
-         p.standing.tipId===wm.x+'_'+i){p.standing=tip}
+      const c=windmillTipCenter(wm,i);
+      const prev=wm['tip'+i]||{x:c.x-64,y:c.y};
+      const tip={x:c.x-64,y:c.y,w:128,h:18,type:'windmillTip',solidNow:true,
+        baseX:c.x-64,baseY:c.y,dx:c.x-64-prev.x,dy:c.y-prev.y,
+        angle:0,seed:0,alpha:1,centerX:c.x,blade:i,wm};
+      wm['tip'+i]={x:c.x-64,y:c.y};
       tip.tipId=wm.x+'_'+i;
+      G.windmillTips.push(tip);
+      // keep standing players glued to their pad
+      for(const p of[P1,P2])if(p.windmillTipId===tip.tipId&&
+         Math.abs(cx(p)-c.x)<110&&Math.abs(feet(p)-c.y)<90){
+        p.standing=tip;p.grounded=true;
+        G.slingGraceT=Math.max(G.slingGraceT||0,1.6); // rope pays out on ride
+      }
+      /* boarding scoop: standing in the marked dock zone, the slow
+         wide pad picks you up as it sweeps through — no precise
+         jump timing needed (a small hop also works). */
+      if(wm.boardPlat&&c.y>wm.boardY-66&&c.y<wm.boardY+8&&
+         Math.abs(c.x-wm.boardX)<88){
+        for(const p of[P1,P2]){
+          if(p.grounded&&p.standing===wm.boardPlat&&
+             Math.abs(cx(p)-wm.boardX)<86&&Math.abs(feet(p)-wm.boardY)<26){
+            p.standing=tip;p.windmillTipId=tip.tipId;p.y=tip.y-p.h;p.vy=0;p.grounded=true;
+            if(!wm._boardSayT||G.time-wm._boardSayT>4){
+              wm._boardSayT=G.time;
+              say(p===P2?'上風葉啦，站穩喔～':'',1.5);
+              sparkle(c.x,c.y-24);
+            }
+          }
+        }
+      }
     }
   }
   if(G.gate&&G.gate.latched&&G.gate.open<1)G.gate.open=Math.min(1,G.gate.open+dt*0.9);
@@ -3095,6 +3154,7 @@ function updateBoss(dt){
 
 function stepPlayer(p,inp,dt,speedMul){
   const prevFeet=feet(p),prevY=p.y,prevCx=cx(p);
+  p.windmillJumpT=Math.max(0,(p.windmillJumpT||0)-dt);
   if(p.sizeT>0){p.sizeT-=dt;if(p.sizeT<=0)setPlayerSize(p,1)}
   p.bubbleCd=Math.max(0,(p.bubbleCd||0)-dt);
   p.swingCd=Math.max(0,(p.swingCd||0)-dt);
@@ -3312,7 +3372,11 @@ function stepPlayer(p,inp,dt,speedMul){
   if(p.magOn)grav=-1;
   p.grav=grav;
   if(p.jumpBuf>0&&p.stun<=0&&p.coyote>0){
+    const fromWindmill=p.standing&&p.standing.type==='windmillTip';
     p.vy=-JUMP_V*(G.jumpMul||1)*(p.item==='spring'?1.42:1)*grav;p.grounded=false;p.standing=null;p.coyote=0;p.jumpBuf=0;
+    if(fromWindmill){p.vx=Math.max(p.vx,330);p.vy=Math.max(p.vy,-540);p.face=1; // gentle hop toward landing
+      p.windmillTipId=null;p.windmillJumpT=1.4;G.slingGraceT=Math.max(G.slingGraceT||0,5);
+      say(p===P2?'跳過去啦！':'',1.1)}
     if(p.item==='spring')AudioSys.boing();
     p.squash=-0.35;AudioSys.jump();puff(cx(p),grav>0?feet(p):p.y,5);
   }
@@ -3422,6 +3486,7 @@ function stepPlayer(p,inp,dt,speedMul){
         p.vy=-640;p.grounded=false;p.standing=null;p.squash=-0.5;
         AudioSys.boing();puff(cx(p),bestTop,8)}
       p.vy=0;p.grounded=true;p.standing=best;p.chute=false;
+      p.windmillTipId=best.type==='windmillTip'?best.tipId:null;
     }
   }else if(grav<0&&p.vy<=40){
     // flipped: land on platform undersides (ceiling walking)
@@ -4270,7 +4335,15 @@ function update(dt){
   updatePlatforms(dt);
   // carry riders
   for(const p of[P1,P2])if(p.standing){
-    p.x+=p.standing.dx;p.y+=p.standing.dy;
+    if(p.standing.type==='windmillTip'){
+      // sticky seat: keep relative offset on the wide pad, no sliding
+      const tip=p.standing;
+      const seat=clamp(cx(p)-(tip.x+tip.w/2),-42,42);
+      p.x=tip.x+tip.w/2+seat-p.w/2;p.y=tip.y-p.h;
+      p.vx=clamp(tip.dx/Math.max(dt,0.001),-280,280);
+      p.vy=clamp(tip.dy/Math.max(dt,0.001),-280,280);
+      p.grounded=true;
+    }else{p.x+=p.standing.dx;p.y+=p.standing.dy}
     if(p.standing.type==='conveyor')p.x+=p.standing.belt*dt;
     // v28: riders are glued into the coaster cart (loop!) at their seat;
     // jumping out opens the parachute so a missed rejoin is forgiving.
@@ -5302,21 +5375,54 @@ function drawWorld(t){
       ctx.fillText('裂開的',bl.x+bl.w/2,bl.y-10);
     }
   }
-  // windmills
+  // v30 windmills: wide colored standing pads on each blade
   for(const wm of G.windmills){
-    ctx.fillStyle='#8a5a33';ctx.fillRect(wm.x-9,wm.y,18,190);
-    ctx.strokeStyle='#c98a4b';ctx.lineWidth=15;ctx.lineCap='round';
-    for(let i=0;i<4;i++){
-      const a=t*(Math.PI*2/wm.period)+wm.phase+i*Math.PI/2;
-      const tx=wm.x+Math.cos(a)*wm.len,ty=wm.y+Math.sin(a)*wm.len;
-      ctx.beginPath();ctx.moveTo(wm.x,wm.y);ctx.lineTo(tx,ty);ctx.stroke();
-      ctx.fillStyle='#ffe9a8';rr(tx-38,ty-8,76,16,8);ctx.fill();
-      ctx.strokeStyle='#c98a4b';ctx.lineWidth=3;rr(tx-38,ty-8,76,16,8);ctx.stroke();
-      ctx.strokeStyle='#c98a4b';ctx.lineWidth=15;
+    const padCols=['#ff8fb8','#ffd166','#7bd88f','#6ecbff'];
+    // boarding dock marker
+    if(wm.boardPlat){
+      ctx.fillStyle='rgba(255,209,102,0.35)';
+      rr(wm.boardX-86,wm.boardY-10,172,10,5);ctx.fill();
+      ctx.strokeStyle='rgba(255,170,40,0.9)';ctx.lineWidth=2.5;
+      ctx.setLineDash([7,6]);rr(wm.boardX-86,wm.boardY-10,172,10,5);ctx.stroke();
+      ctx.setLineDash([]);
     }
-    ctx.fillStyle='#e8506b';ellipse(wm.x,wm.y,24,24);
-    ctx.fillStyle='#fff';ctx.font='900 15px sans-serif';ctx.textAlign='center';
-    ctx.fillText('🎡',wm.x,wm.y+5);
+    ctx.fillStyle='#8a5a33';ctx.fillRect(wm.x-10,wm.y,20,196);
+    ctx.fillStyle='#6d4426';ctx.fillRect(wm.x-34,wm.y+188,68,14);
+    for(let i=0;i<4;i++){
+      const c=windmillTipCenter(wm,i,t);
+      ctx.strokeStyle='#c98a4b';ctx.lineWidth=17;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(wm.x,wm.y);ctx.lineTo(c.x,c.y);ctx.stroke();
+      // wide standing pad with colored tip
+      ctx.fillStyle=padCols[i];rr(c.x-62,c.y-11,124,22,11);ctx.fill();
+      ctx.strokeStyle='rgba(90,50,20,0.55)';ctx.lineWidth=3;
+      rr(c.x-62,c.y-11,124,22,11);ctx.stroke();
+      ctx.fillStyle='rgba(255,255,255,0.85)';
+      rr(c.x-62,c.y-11,124,8,4);ctx.fill();
+      ctx.fillStyle='rgba(90,50,20,0.75)';
+      ellipse(c.x-34,c.y+2,5,5);ellipse(c.x+34,c.y+2,5,5);
+    }
+    ctx.fillStyle='#e8506b';ellipse(wm.x,wm.y,26,26);
+    ctx.strokeStyle='rgba(90,20,40,0.5)';ctx.lineWidth=3;
+    ctx.beginPath();ctx.arc(wm.x,wm.y,26,0,6.283);ctx.stroke();
+    ctx.fillStyle='#fff';ctx.font='900 16px sans-serif';ctx.textAlign='center';
+    ctx.fillText('🎡',wm.x,wm.y+6);
+    // one-line prompts: boarding + jump-off
+    const nearBoard=[P1,P2].some(q=>Math.abs(cx(q)-wm.boardX)<430&&
+      Math.abs(feet(q)-wm.boardY)<190);
+    const rider=[P1,P2].some(q=>q.standing&&q.standing.type==='windmillTip'&&
+      q.standing.y<wm.y-46);
+    const prompt=rider?'到上面啦，往右跳過去！':
+      nearBoard?'站上風葉，騎到上面跳過去！':null;
+    if(prompt){
+      ctx.font='900 19px "PingFang TC","Microsoft JhengHei",sans-serif';
+      const tw=ctx.measureText(prompt).width+30;
+      const px=rider?wm.landX:wm.boardX;
+      const py=rider?wm.landY-76:wm.boardY-154;
+      ctx.fillStyle='rgba(255,247,232,0.97)';rr(px-tw/2,py-20,tw,40,14);ctx.fill();
+      ctx.strokeStyle='#8a5a33';ctx.lineWidth=2.5;rr(px-tw/2,py-20,tw,40,14);ctx.stroke();
+      ctx.fillStyle='#5b3a1e';ctx.textBaseline='middle';
+      ctx.fillText(prompt,px,py+1);ctx.textBaseline='alphabetic';
+    }
   }
   // meteors: warning shadow first, then the falling star
   for(const m of G.meteors){
@@ -6968,6 +7074,7 @@ function sendSnapshot(){
       Math.round(pr.vx),Math.round(pr.vy),pr.owner,pr.state,
       Math.round(pr.landX||0),Math.round(pr.landY||0)]),
     chutes:[P1.chute?1:0,P2.chute?1:0],hats:[G.hat1,G.hat2],
+    windmills:(G.windmills||[]).map(wm=>Math.round(windmillAngle(wm)*1000)/1000),
     p1:pack(P1),p2:pack(P2)});
 }
 function applySnapshot(snap){
@@ -7094,6 +7201,16 @@ function applySnapshot(snap){
   if(snap.projs)G.projectiles=snap.projs.map(v=>({kind:v[0],x:v[1],y:v[2],
     vx:v[3],vy:v[4],owner:v[5],state:v[6],landX:v[7],landY:v[8],t:0,grav:0}));
   if(snap.chutes){P1.chute=!!snap.chutes[0];P2.chute=!!snap.chutes[1]}
+  if(snap.windmills)snap.windmills.forEach((hostAng,i)=>{
+    const wm=(G.windmills||[])[i];if(!wm)return;
+    // phase-correct guest windmill to host angle (guest G.time is
+    // already interpolated from snapshots; this kills any drift)
+    for(let k=0;k<4;k++){
+      let d=hostAng-windmillAngle(wm);
+      d=Math.atan2(Math.sin(d),Math.cos(d));
+      wm.phase+=d;
+    }
+  });
   if(snap.hats){G.hat1=snap.hats[0]||'none';G.hat2=snap.hats[1]||'none'}
   updateHUD();
   if(prev){
@@ -7314,7 +7431,7 @@ window.__TP={G,Net,Sel,CHARS,CHAR_KEYS,normChar,openSelect,openOnline,startHost,
   P1:()=>P1,P2:()=>P2,beginLevel,startPlay,nextLevel,restartLevel,goHome,
   genLevel,AudioSys,save:()=>save,MECH,SPECIAL,WEATHER,GEN_VER,
   setGenOpts:o=>{G.genOpts=o},setAutoPlay:v=>{G.autoPlay=!!v},
-  update,aiInput,checkEvents,updateWeather,updateBird,failTogether,slingShot,
+  update,aiInput,checkEvents,updateWeather,updateBird,failTogether,slingShot,windmillAngle,windmillTipCenter,updatePlatforms,
   sendSnapshot,applySnapshot,snapshotSession,validateSession,dailyInfo,dailyKeyNow,themeIndexFor,HATS,hatUnlocked,renderHatRow,awardCollections,collectionCounts,
   teleport:(who,x,y)=>{const p=who===1?P1:P2;p.x=x;p.y=y;p.vx=0;p.vy=0},
   rescue:()=>G.rescue,startRescue,judgeRescuePress,needlePos:()=>G.rescue?needlePosOf(G.rescue):null,
