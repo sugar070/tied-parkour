@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>繩命共同體｜雙人綁繩跑酷</title>
-<!-- tied-parkour v18 wind overhaul + item boxes (spring shoes/magnet/shield/wings/long rope/star shower) + slingshot kept --><style>
+<!-- tied-parkour v19 letter/number + music levels (random glyphs each play, normal cute art) --><style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#2b2140;
     font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
@@ -179,6 +179,15 @@
   .lvBtn.latest{background:linear-gradient(180deg,#4fd08a,#22a866);color:#fff}
   /* ---------- online lobby & character select ---------- */
   .btnPurple{background:linear-gradient(180deg,#b07fe8,#7d4fc9)}
+  .btnGlyph{background:linear-gradient(180deg,#ffb3d9,#ff7fa5);color:#fff;
+    border:2.5px dashed rgba(255,251,232,.85)}
+  .handRow{display:flex;gap:9px;margin-top:10px}
+  .handRow .bigBtn{flex:1;margin-top:0;font-size:clamp(16px,3.8vw,20px);padding:14px 6px}
+  .handModeRow{display:flex;gap:8px;justify-content:center;margin-top:10px}
+  .handModeBtn{padding:8px 16px;border-radius:999px;background:#efe7f7;color:#5b3a7d;
+    font-size:15px;font-weight:900;border:2.5px solid #d9c8f2}
+  .handModeBtn.sel{background:#5b3a7d;color:#fff;border-color:#5b3a7d}
+  .handLvBtn{width:auto !important;padding:0 12px;font-size:14px !important}
   .roomCode{font-size:clamp(32px,9vw,46px);font-weight:900;letter-spacing:.16em;color:#4a2b6b;
     background:#f3eafd;border:3px dashed #b07fe8;border-radius:16px;padding:4px 8px 4px 18px;margin:6px 0 2px}
   .codeInput{width:100%;padding:15px;border-radius:16px;border:3px solid #d9c8f2;background:#fff;
@@ -432,6 +441,16 @@
     <p class="ctrlLine">先選你的角色（預設🍬糖果），◀ ▶ 移動、⬆ 跳（按久一點跳更高，鍵盤 A／D／W）。奶茶會選另一隻跟上來。</p>
     <button class="bigBtn btnBlue" id="btn2P">👥 同一台雙人</button>
     <p class="ctrlLine">兩個人先各選一隻角色。<b>玩家1</b> A／D／W 或左邊按鈕，<b>玩家2</b> 方向鍵或右邊按鈕。一個人先到終點就過關喔。</p>
+    <p class="ctrlLine" style="margin-top:16px"><b>🔤 字母數字關卡</b>（爬過 WELCOME 大字母、踩音符平台，後面還有隨機字母數字！）</p>
+    <div class="handModeRow">
+      <button class="handModeBtn sel" id="handModeAI">🧋 跟奶茶玩</button>
+      <button class="handModeBtn" id="handMode2P">👥 同一台雙人</button>
+    </div>
+    <div class="handRow">
+      <button class="bigBtn btnGlyph" id="btnHandWelcome">🔤 Welcome 字母關</button>
+      <button class="bigBtn btnGlyph" id="btnHandMusic">🎵 音樂音符關</button>
+    </div>
+    <p class="ctrlLine">連線玩也可以：開房間後在大廳選 🔤W 或 🎵音。玩到第 8、18、28…關也會輪流出現字母數字關喔。</p>
     <button class="bigBtn btnGreen hidden" id="btnContinue">▶ 繼續第 2 關</button>
     <div id="levelSelect" class="hidden">
       <p class="ctrlLine" style="margin-top:16px"><b>選關卡</b>（跟奶茶玩，已解鎖的都能重玩）</p>
@@ -587,6 +606,7 @@ function validateSession(o){
     o.myChar=normChar(o.myChar)||char1;
     if(o.myChar!==char1&&o.myChar!==char2)o.myChar=char1;
     o.checkpointOn=!!o.checkpointOn;o.gate=!!o.gate;
+    o.hand=(o.hand==='welcome'||o.hand==='music')?o.hand:null;
     o.gen=Math.max(0,Math.floor(+o.gen||0));o.keyGot=!!o.keyGot;
     o.falls=Math.max(0,Math.floor(+o.falls||0));
     o.time=Math.max(0,+o.time||0);
@@ -710,7 +730,7 @@ function snapshotSession(){
     checkpointOn:!!G.checkpointOn,
     stars:G.stars.map(st=>st.got?'1':'0').join(''),
     falls:G.falls,time:Math.round(G.time*10)/10,
-    char1:G.char1,char2:G.char2,myChar:myCharNow(),
+    char1:G.char1,char2:G.char2,myChar:myCharNow(),hand:G.hand||null,
     gate:!!(G.gate&&G.gate.latched),savedAt:Date.now()};
 }
 /* Save only once a session is actually playing, so browsing the lobby
@@ -732,7 +752,7 @@ function advanceSessionAfterClear(){
   G.nextSeed=guest?null:((Math.random()*1e9)|0);
   writeSession({v:1,gen:GEN_VER,mode:G.mode,level:G.level+1,seed:G.nextSeed,keyGot:false,
     checkpointOn:false,stars:'',falls:0,time:0,
-    char1:G.char1,char2:G.char2,myChar:myCharNow(),gate:false,
+    char1:G.char1,char2:G.char2,myChar:myCharNow(),gate:false,hand:null,
     savedAt:Date.now()});
   G.sessionActive=false;
 }
@@ -1024,6 +1044,22 @@ const SPECIAL={
  slide:{label:'⛷️ 下坡滑行',intro:'⛷️ 特殊關：下坡滑行！一路往下滑，左右控制、跳起來躲障礙撿星星，滑到底就是終點。'},
  bird:{label:'🦅 大鳥追趕',intro:'🦅 特殊關：大鳥來啦！牠會慢慢從後面追，不要停太久就好。救援爬繩的時候牠會停下來等你們，不用慌。'},
 };
+/* v19 letter/number + music levels, inspired by the user's drawings
+   (normal cute art, not a chalkboard replica).
+   1) WELCOME to [random letters/numbers] -> Finish, Be happy!
+   2) music route — treble clef, Do Re Mi Fa Sol La.
+   Random glyphs are seeded by levelSeedSalt (sent to online guest),
+   so both phones see the same characters; layout never changes. */
+const HAND_LEVELS={
+ welcome:{label:'🔤 Welcome 字母關',short:'🔤W',level:8,
+   intro:'🔤 從 Start 出發，沿著 WELCOME to 的大字母一路跑、爬梯子、跳小平台，後面接隨機字母數字，每次玩都不一樣，最後到 Finish。Be happy!'},
+ music:{label:'🎵 音樂音符關',short:'🎵音',level:18,
+   intro:'🎵 踩上 Do Re Mi Fa Sol La 音符平台會發出聲音，路上還會有隨機字母數字出現，每次玩都不一樣。過翹翹板、滑下坡、爬梯子、過橋，到終點旗子！'},
+};
+function handOfLevel(level){ // progression: every ~10 levels, alternating
+  if(level%10!==8)return null;
+  return Math.floor(level/10)%2===0?'welcome':'music';
+}
 const WEATHER={
  rain:{label:'🌧️ 下雨',intro:'🌧️ 今天下雨，地板有點滑，小心腳步。'},
  quake:{label:'🌍 地震',intro:'🌍 偶爾會地震，平台晃的時候站穩一點。'},
@@ -1066,6 +1102,7 @@ const G={
   windmills:[],windmillTips:[],
   windState:{phase:'calm',t:2.6,dir:1,strength:0.22,scale:1,seq:0},
   windPrompt:{text:'',t:0,kind:''},windParts:[],itemBoxes:[],ropeMul:1,ropeMulT:0,
+  hand:null,handDeco:[],notePads:[],
   startSign:{x:14,y:320},genOpts:null,autoPlay:false,
   checkpoint:{x:120,y:300},checkpointOn:false,goal:null,startPlat:null,
   falls:0,starsGot:0,starsTotal:0,time:0,fallTimer:0,shake:0,clearTimer:0,
@@ -1121,7 +1158,206 @@ function updateItemHUD(force){
   if(force||el.textContent!==txt){el.textContent=txt;
     el.classList.toggle('hidden',!txt)}
 }
+
+/* ================= v19 letter/number + music levels =================
+   Giant letter/number terrain you climb over/through, in the game's
+   normal cute art. Random letters/numbers vary per play via seeded
+   RNG; platform layout is fixed and safe whatever glyph is drawn. */
+function genHandLevel(level){
+  const hand=G.hand;
+  G.level=level;G.themeIdx=hand==='music'?6:3;G.theme=THEMES[G.themeIdx];
+  AudioSys.themeIdx=G.themeIdx;
+  G.special=null;G.weather=null;G.dark=false;G.mechanics=[];G.combo=null;
+  G.newMechs=[];G.newMech=null;G.keyDoor=false;G.notesDoor=false;
+  G.windDir=1;G.windState={phase:'calm',t:99,dir:1,strength:0,scale:0,seq:0};
+  G.windPrompt={text:'',t:0,kind:''};G.windParts=[];
+  G.platforms=[];G.pads=[];G.spikes=[];G.hammers=[];G.winds=[];G.stars=[];
+  G.plates=[];G.gate=null;G.shrooms=[];G.portals=[];G.slings=[];G.key=null;G.props=[];
+  G.swings=[];G.bubbleZone=null;G.boxes=[];G.notes=[];G.magnets=[];
+  G.gravSwitches=[];G.gravDir=1;G.fountains=[];G.sizeShrooms=[];G.blocks=[];
+  G.windmills=[];G.windmillTips=[];G.handDeco=[];G.notePads=[];
+  for(const q of[P1,P2]){q.bubble=false;q.swing=null;q.sizeMul=1;q.sizeT=0;
+    q.h=42;q.w=36;q.item=null;q.itemT=0;q.shield=false;q.wingsGrace=0}
+  G.ropeMul=1;G.ropeMulT=0;G.itemBoxes=[];
+  G.bird=null;G.meteors=[];G.extraCheckpoints=[];G.weatherT=0;
+  G.quakeOn=0;G.falls=0;G.starsGot=0;G.time=0;G.checkpointOn=false;
+  G.particles.length=0;G.rescue=null;
+  const TINTS=['#ffd1e8','#ffe9a8','#b8ecff','#c9f2c0','#e3d5f7','#ffc9a8'];
+  const addPlat=(x,y,w,type,tint,extra)=>{
+    if(!tint||tint==='#fffbe8')tint=TINTS[G.platforms.length%TINTS.length];
+    const pl=Object.assign({x,y,w,h:26,type:type||'normal',baseX:x,baseY:y,
+      dx:0,dy:0,angle:0,seed:x*0.01,solidNow:true,alpha:1,tint},
+      extra||{});
+    G.platforms.push(pl);return pl};
+  const stars=(x,y,n)=>{for(let i=0;i<n;i++)G.stars.push({
+    x:x+i*46,y:y-Math.sin(i/Math.max(1,n-1)*Math.PI)*24,
+    got:false,ph:i*1.3,hidden:false})};
+  const deco=(kind,x,y,text,size,color,extra)=>G.handDeco.push(
+    Object.assign({kind,x,y,text,size:size||40,color:color||'#fffbe8'},extra||{}));
+  const stick=(x,y,color,flip)=>deco('stick',x,y,'',54,color,{flip:!!flip});
+  const ladder=(x,yTop,yBot,color)=>deco('ladder',x,yTop,'',0,color,{y2:yBot});
+  const arrow=(x,y,dir,color)=>deco('arrow',x,y,'',0,color,{dir:dir||1});
+  const hrng=mulberry(((level*104729)^G.levelSeedSalt^
+    (hand==='music'?0x9e3779b9:0x51f7a3c5))>>>0);
+  const GLYPHS='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+  const randGlyph=()=>GLYPHS[Math.floor(hrng()*GLYPHS.length)];
+  const GLYPH_COLS=['rgba(90,167,216,0.55)','rgba(168,196,40,0.50)',
+    'rgba(255,111,165,0.55)','rgba(90,190,110,0.50)','rgba(245,180,60,0.55)',
+    'rgba(150,110,220,0.55)'];
+
+  if(hand==='welcome'){
+    // route: Start -> W E L C O M E to [3 random glyphs] -> Finish
+    const route=[
+      // W (yellow valley as drawn)
+      [430,300,170,'#fffbe8'],[660,400,190,'#d8e64a'],[910,300,150,'#fffbe8'],
+      [1120,400,190,'#fffbe8'],[1370,300,190,'#fffbe8'],
+      // E (blue, ladder + Transmit)
+      [1640,340,280,'#5aa7d8'],[2000,260,230,'#5aa7d8'],[2310,340,230,'#5aa7d8'],
+      // L (blue base)
+      [2620,420,300,'#5aa7d8'],[3000,340,190,'#fffbe8'],
+      // C (pink bottom)
+      [3270,260,230,'#fffbe8'],[3560,200,230,'#fffbe8'],[3850,270,190,'#fffbe8'],
+      [4100,380,260,'#ff7fa5'],
+      // O (ring climb, checkpoint on top)
+      [4440,330,210,'#fffbe8'],[4720,230,210,'#fffbe8'],[4990,190,230,'#fffbe8'],
+      [5280,270,210,'#fffbe8'],[5550,380,260,'#fffbe8'],
+      // M (zigzag, pink valleys)
+      [5890,300,190,'#fffbe8'],[6140,400,170,'#ff7fa5'],[6370,290,190,'#fffbe8'],
+      [6620,400,170,'#ff7fa5'],[6850,300,210,'#fffbe8'],
+      // E again
+      [7140,340,280,'#fffbe8'],[7500,260,230,'#fffbe8'],[7810,340,230,'#fffbe8'],
+      // to (small green, as drawn)
+      [8120,300,190,'#9be15d'],[8370,350,230,'#9be15d'],
+      // random glyph 1 (blue)
+      [8680,250,270,'#5aa7d8'],[9020,340,250,'#5aa7d8'],[9340,440,310,'#5aa7d8'],
+      // random glyph 2 (ring, pink bottom)
+      [9730,370,230,'#fffbe8'],[10030,250,230,'#fffbe8'],[10330,210,250,'#fffbe8'],
+      [10650,300,230,'#fffbe8'],[10950,430,330,'#ff7fa5'],
+      // random glyph 3 (yellow-green, ladder down to Finish)
+      [11360,350,250,'#d8e64a'],[11680,240,250,'#d8e64a'],
+      [11990,340,270,'#d8e64a'],[12330,460,350,'#d8e64a'],
+    ];
+    const start=addPlat(-40,340,380,'start','#fffbe8');G.startPlat=start;
+    G.checkpoint={x:96,y:340};G.startSign={x:14,y:340};
+    const plats=route.map(r=>addPlat(r[0],r[1],r[2],'normal',r[3]));
+    // checkpoint on top of O, extras at M and bottom of 3
+    const cpPlat=plats[16];
+    G.checkpointFlag={x:cpPlat.x+70,y:cpPlat.y,plat:cpPlat};
+    G.extraCheckpoints.push({x:plats[19].x+50,y:plats[19].y,plat:plats[19],on:false});
+    G.extraCheckpoints.push({x:plats[31].x+60,y:plats[31].y,plat:plats[31],on:false});
+    // Transmit portal: E -> top of C (one-way, as labeled in drawing)
+    const pa={x:2480,y:340,id:0,tx:3670,ty:200,col:'#b07fe8'};
+    const pb={x:3670,y:200,id:1,tx:2480,ty:340,col:'#4fd8e8',exit:true};
+    G.portals.push(pa,pb);
+    // stars along the letter route
+    for(let i=0;i<route.length;i+=3)stars(route[i][0]+30,route[i][1]-78,3);
+    stars(120,262,3);
+    // one item box on top of O
+    G.itemBoxes.push({x:5105,y:122,type:'wings',opened:false,ph:0,pop:0});
+    const goal=addPlat(12760,390,430,'goal','#d8e64a');
+    G.goal={x:12975,y:390,plat:goal,zoneL:12880,zoneR:13120};
+    stars(12810,312,3);
+    G.levelEndX=goal.x+goal.w;G.fallY=950;
+    // ---- giant letter decoration ----
+    const tail=[randGlyph(),randGlyph(),randGlyph()];
+    G.handGlyphs=tail.join('');
+    const letters=[['W',980],['E',2050],['L',2850],['C',3800],['O',5050],
+      ['M',6400],['E',7650],['t',8200],['o',8520],
+      [tail[0],9150],[tail[1],10450],[tail[2],11950]];
+    letters.forEach(([ch,x],i)=>
+      deco('letter',x,370,ch,ch==='t'||ch==='o'?230:380,
+        i>=9?GLYPH_COLS[Math.floor(hrng()*GLYPH_COLS.length)]:GLYPH_COLS[i%GLYPH_COLS.length]));
+    deco('text',150,470,'Start',44,'#ffffff',{align:'left'});
+    deco('text',12980,300,'Finish',46,'#ffffff');
+    deco('text',10850,120,'Be happy!',58,'#ffffff');
+    deco('text',4300,540,'一起跑！',92,'#ffffff');
+    deco('text',2480,190,'Transmit →',34,'#9be15d');
+    deco('text',7000,150,'Jump~~',40,'#ffffff');
+    // smiley as drawn: inside the middle glyph if it's round, else nearby
+    if('0OQ8B69D'.includes(tail[1]))deco('face',10450,360,'',0,'#9fd8ff');
+    else deco('face',10850,235,'',0,'#9fd8ff');
+    ladder(1560,300,430,'#8a5a3b');ladder(2680,330,430,'#5aa7d8');
+    ladder(12580,380,470,'#d8e64a');
+    arrow(360,270,1,'#ff7fa5');arrow(7050,240,1,'#ff7fa5');
+    arrow(12680,330,1,'#ff7fa5');
+    // stick figures running the route, like the drawing
+    stick(500,300,'#8a5a3b');stick(1750,340,'#9fd8ff');stick(3350,260,'#9fd8ff');
+    stick(4800,230,'#ff9fb8');stick(6450,290,'#ff9fb8');stick(7600,260,'#8a5a3b');
+    stick(8800,250,'#d8e64a');stick(10100,250,'#9fd8ff',true);
+    stick(11750,240,'#ff9fb8');stick(12450,460,'#d8e64a');
+  }else{ // music route + random glyph doodles
+    const start=addPlat(-40,340,380,'start','#fffbe8');G.startPlat=start;
+    G.checkpoint={x:96,y:340};G.startSign={x:14,y:340};
+    // note platforms Do Re Mi (stepping plays the pitch)
+    const notePlat=(x,y,w,label,idx,tint)=>{
+      const pl=addPlat(x,y,w,'normal',tint,{note:label,noteIdx:idx});
+      G.notePads.push({x:x+w/2,y,label,idx,cd:0,plat:pl});return pl};
+    notePlat(430,320,190,'Do',0);notePlat(690,270,190,'Re',1);
+    notePlat(950,320,190,'Mi',2);
+    // seesaw / balance (as drawn)
+    addPlat(1220,340,370,'seesaw','#fffbe8',{balance:true});
+    notePlat(1670,280,190,'Fa',3);notePlat(1930,330,190,'Sol',4);
+    // slope down into the pit (checkpoint in the pit)
+    addPlat(2200,390,560,'slide','#ffd9a0');
+    const pit=addPlat(2840,500,340,'checkpoint','#ff9fb8');
+    G.checkpointFlag={x:pit.x+70,y:500,plat:pit};
+    // ladder steps up
+    addPlat(3260,420,180,'normal','#fffbe8');
+    addPlat(3500,340,180,'normal','#fffbe8');
+    notePlat(3740,280,200,'La',5);
+    // bridge (balance arch)
+    addPlat(4020,340,420,'seesaw','#9be15d',{balance:true});
+    addPlat(4520,300,180,'normal','#fffbe8');
+    addPlat(4780,360,200,'normal','#fffbe8');
+    // finish ladder steps + goal
+    addPlat(5060,300,170,'normal','#fffbe8');
+    addPlat(5290,230,170,'normal','#fffbe8');
+    const goal=addPlat(5540,300,430,'goal','#d8e64a');
+    G.goal={x:5755,y:300,plat:goal,zoneL:5660,zoneR:5900};
+    G.levelEndX=goal.x+goal.w;G.fallY=980;
+    stars(480,242,3);stars(1300,252,3);stars(2300,300,3);
+    stars(3800,202,3);stars(4600,222,3);stars(5600,222,3);
+    G.itemBoxes.push({x:4230,y:272,type:'magnet',opened:false,ph:0,pop:0});
+    // ---- music decoration ----
+    deco('text',760,360,'♪',330,'#ffb3d9',{rainbow:true});
+    deco('text',2750,330,'𝄞',300,'rgba(255,111,165,0.55)'); // treble clef, as drawn
+    deco('text',4750,360,'♫',300,'rgba(150,110,220,0.45)');
+    deco('text',420,130,'♪ 一起唱 ♪',56,'#ffffff');
+    deco('text',1300,95,'加油！',52,'#ffffff');
+    deco('text',3550,130,'♥',64,'#ff7fa5');
+    deco('text',3430,110,'♥',40,'#ff9fb8');deco('text',3670,110,'♥',40,'#ff9fb8');
+    deco('text',4200,120,'♪',84,'#ffffff');
+    deco('text',150,470,'Start',40,'#ffffff',{align:'left'});
+    deco('text',5760,180,'Finish',42,'#ffffff');
+    const notesDeco=[['Do',520,180],['Re',760,140],['Mi',1010,180],
+      ['Fa',1760,150],['Sol',2020,180],['La',3830,150]];
+    for(const [lb,x,y] of notesDeco)deco('text',x,y,'♪ '+lb,36,'#ffffff');
+    // random letters/numbers doodles along the route (seeded)
+    const doodleX=[300,1150,2050,2950,3650,4450,5150,5750];
+    G.handGlyphs='';
+    for(const x of doodleX){
+      const ch=randGlyph();G.handGlyphs+=ch;
+      deco('letter',x,470+hrng()*90,ch,90+hrng()*110,
+        GLYPH_COLS[Math.floor(hrng()*GLYPH_COLS.length)],
+        {rot:(hrng()-0.5)*0.35});
+    }
+    // small random glyph signs above a few platforms
+    for(const x of [760,1780,3820,4650]){
+      const ch=randGlyph();G.handGlyphs+=ch;
+      deco('text',x,235,ch,44,'#ffffff',{rot:(hrng()-0.5)*0.3});
+    }
+    ladder(3330,340,500,'#8a5a3b');ladder(5600,300,470,'#d8e64a');
+    arrow(2500,330,1,'#ff7fa5');
+    stick(500,320,'#8a5a3b');stick(1400,340,'#8a5a3b');stick(2400,390,'#8a5a3b');
+    stick(3000,500,'#ff9fb8');stick(3830,280,'#8a5a3b');stick(4200,340,'#9be15d');
+    stick(5360,230,'#ff9fb8');
+  }
+  G.starsTotal=G.stars.length;
+  respawn(true);
+}
+
 function genLevel(level){
+  if(G.hand&&HAND_LEVELS[G.hand]){genHandLevel(level);return}
   const rng=mulberry((level*7919+G.levelSeedSalt)>>>0);
   const R=(a,b)=>a+rng()*(b-a), RI=(a,b)=>Math.floor(R(a,b+1));
   const opts=G.genOpts||{};
@@ -2599,6 +2835,15 @@ function checkEvents(dt){
       }
     }
   }
+  // v19 music note pads: stepping on Do Re Mi... plays that pitch
+  for(const np of (G.notePads||[])){
+    np.cd=Math.max(0,(np.cd||0)-dt);
+    if(np.cd>0)continue;
+    for(const p of[P1,P2])if(p.grounded&&p.standing===np.plat){
+      np.cd=0.55;AudioSys.noteTone(np.idx);sparkle(np.x,np.y-26);
+      say(np.label+'♪',0.9);break;
+    }
+  }
   // checkpoint
   const cf=G.checkpointFlag;
   if(cf&&!G.checkpointOn&&
@@ -3291,8 +3536,12 @@ function drawPlatform(p,t){
   // top strip
   ctx.fillStyle=p.type==='conveyor'?'#3a3f52':
     p.type==='magnetCeil'?'#e8506b':p.type==='gravCeil'?'#9775fa':
-    (p.type==='ice'||p.ice)?'#cdeeff':p.type==='slide'?'#ffd9a0':th.top;
+    (p.type==='ice'||p.ice)?'#cdeeff':p.type==='slide'?'#ffd9a0':
+    p.tint?p.tint:th.top;
   rr(p.x-2,p.y-5,p.w+4,15,7);ctx.fill();
+  if(p.note){ctx.fillStyle='#7a3a5e';ctx.font='900 17px sans-serif';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('♪ '+p.note,p.x+p.w/2,p.y+2)}
   if(p.type==='ice'||p.ice){
     ctx.strokeStyle='rgba(255,255,255,0.95)';ctx.lineWidth=3;ctx.lineCap='round';
     for(let i=0;i<p.w/56;i++){const ix=p.x+22+i*56+hash1(p.seed+i)*16;
@@ -3389,7 +3638,73 @@ function drawStar(x,y,r,rot){
     const px=Math.cos(a)*rad,py=Math.sin(a)*rad;i?ctx.lineTo(px,py):ctx.moveTo(px,py)}
   ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
 }
+function drawHandDeco(t){
+  if(!G.hand)return;
+  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+  for(const d of G.handDeco){
+    if(d.kind==='letter'||d.kind==='text'){
+      ctx.font='900 '+d.size+'px "PingFang TC","Microsoft JhengHei",sans-serif';
+      ctx.textAlign=d.align==='left'?'left':'center';ctx.textBaseline='middle';
+      if(d.rainbow){ // rainbow layered offsets
+        const cols=['#ff6b6b','#ffa94d','#ffd94d','#69db7c','#4dabf7','#9775fa'];
+        cols.forEach((c,i)=>{ctx.globalAlpha=0.55;ctx.fillStyle=c;
+          ctx.fillText(d.text,d.x+(i-2.5)*5,d.y+(i-2.5)*3)});
+        ctx.globalAlpha=1;
+      }
+      ctx.save();ctx.translate(d.x,d.y);if(d.rot)ctx.rotate(d.rot);
+      ctx.lineJoin='round';
+      if(d.kind==='letter'){ // soft white halo so glyphs pop on bright sky
+        ctx.strokeStyle='rgba(255,255,255,0.65)';
+        ctx.lineWidth=Math.max(3,d.size/16);ctx.strokeText(d.text,0,0);
+        ctx.fillStyle=d.color;ctx.fillText(d.text,0,0);
+      }else{ // sign text with warm outline
+        ctx.strokeStyle='rgba(122,58,94,0.55)';
+        ctx.lineWidth=Math.max(3,d.size/11);ctx.strokeText(d.text,0,0);
+        ctx.fillStyle=d.color;ctx.fillText(d.text,0,0);
+      }
+      ctx.restore();
+    }else if(d.kind==='stick'){
+      const f=d.flip?-1:1,x=d.x,y=d.y; // feet at y, running pose
+      ctx.strokeStyle=d.color;ctx.lineWidth=4;
+      ctx.beginPath();ctx.arc(x,y-62,15,0,6.283);ctx.stroke();
+      ctx.fillStyle=d.color;
+      ellipse(x+f*5,y-65,2.6,2.6);ellipse(x+f*11,y-65,2.6,2.6);
+      ctx.beginPath();ctx.arc(x+f*7,y-56,5,0.2,Math.PI-0.6);ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x,y-47);ctx.lineTo(x+f*4,y-24);           // body
+      ctx.moveTo(x+f*2,y-40);ctx.lineTo(x+f*20,y-30);      // arm fwd
+      ctx.moveTo(x+f*2,y-40);ctx.lineTo(x-f*15,y-28);      // arm back
+      ctx.moveTo(x+f*4,y-24);ctx.lineTo(x+f*20,y-8);       // leg fwd
+      ctx.lineTo(x+f*24,y);                                // foot
+      ctx.moveTo(x+f*4,y-24);ctx.lineTo(x-f*14,y-10);      // leg back
+      ctx.lineTo(x-f*20,y-2);
+      ctx.stroke();
+    }else if(d.kind==='ladder'){
+      ctx.strokeStyle=d.color;ctx.lineWidth=4.5;ctx.globalAlpha=0.9;
+      ctx.beginPath();
+      ctx.moveTo(d.x-17,d.y);ctx.lineTo(d.x-17,d.y2);
+      ctx.moveTo(d.x+17,d.y);ctx.lineTo(d.x+17,d.y2);
+      for(let y=d.y+16;y<d.y2-4;y+=26){ctx.moveTo(d.x-17,y);ctx.lineTo(d.x+17,y)}
+      ctx.stroke();ctx.globalAlpha=1;
+    }else if(d.kind==='arrow'){
+      ctx.strokeStyle=d.color;ctx.lineWidth=5;
+      const dir=d.dir||1,bob=Math.sin(t*3+d.x)*4;
+      ctx.beginPath();
+      ctx.moveTo(d.x-dir*34,d.y+bob);ctx.lineTo(d.x+dir*30,d.y+bob);
+      ctx.lineTo(d.x+dir*12,d.y-13+bob);ctx.moveTo(d.x+dir*30,d.y+bob);
+      ctx.lineTo(d.x+dir*12,d.y+13+bob);ctx.stroke();
+    }else if(d.kind==='face'){ // smiling face doodle
+      ctx.strokeStyle=d.color;ctx.lineWidth=5;
+      ctx.beginPath();ctx.arc(d.x,d.y,72,0,6.283);ctx.stroke();
+      ctx.beginPath();ctx.arc(d.x-26,d.y-18,13,Math.PI*1.05,Math.PI*1.95);ctx.stroke();
+      ctx.beginPath();ctx.arc(d.x+28,d.y-18,13,Math.PI*1.05,Math.PI*1.95);ctx.stroke();
+      ctx.beginPath();ctx.arc(d.x,d.y+8,34,0.25,Math.PI-0.25);ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
 function drawWorld(t){
+  drawHandDeco(t);
   const th=G.theme;
   // wind zones: streaks speed up / brighten with the gust
   const ws=G.windState,wStr=windActive()?ws.strength*ws.scale:0.25;
@@ -4065,8 +4380,8 @@ function render(t){
 
 /* ================= UI flow ================= */
 function updateHUD(){
-  $('hudLevel').innerHTML='第 '+G.level+' 關 <small>'+
-    (G.special?SPECIAL[G.special].label:G.theme.name)+
+  $('hudLevel').innerHTML=(G.hand?HAND_LEVELS[G.hand].label:'第 '+G.level+' 關')+' <small>'+
+    (G.hand?G.theme.name:G.special?SPECIAL[G.special].label:G.theme.name)+
     (G.weather?' '+WEATHER[G.weather].label:'')+(G.dark?' 🌑':'')+
     (G.mechanics.length?' '+G.mechanics.map(m=>MECH_ICON[m]||'').join(''):'')+'</small>';
   $('hudStars').textContent='⭐ '+G.starsGot+'/'+G.starsTotal;
@@ -4098,8 +4413,9 @@ function refreshHome(){
   const cont=$('btnContinue');
   const sess=loadSession();
   if(sess&&sess.mode==='ai'){cont.classList.remove('hidden');
-    cont.textContent='▶ 繼續第 '+sess.level+' 關'+
-      (sess.checkpointOn?'・檢查點':'')+'（跟奶茶玩）'}
+    cont.textContent=sess.hand?'▶ 繼續'+HAND_LEVELS[sess.hand].label+
+      (sess.checkpointOn?'・檢查點':'')+'（跟奶茶玩）'
+      :'▶ 繼續第 '+sess.level+' 關'+(sess.checkpointOn?'・檢查點':'')+'（跟奶茶玩）'}
   else if(save.highest>1){cont.classList.remove('hidden');
     cont.textContent='▶ 繼續第 '+save.highest+' 關（跟奶茶玩）'}
   else cont.classList.add('hidden');
@@ -4133,10 +4449,15 @@ function setTouchLayout(){
 function beginLevel(mode,level,opts){
   opts=opts||{};G.rescue=null;
   G.mode=mode;
+  G.hand=opts.hand!==undefined?opts.hand:
+    (opts.resume&&opts.resume.hand)?opts.resume.hand:handOfLevel(level);
+  if(G.hand&&!HAND_LEVELS[G.hand])G.hand=null;
   if(opts.char1)G.char1=normChar(opts.char1)||G.char1;
   if(opts.char2)G.char2=normChar(opts.char2)||G.char2;
   if(G.char1===G.char2)G.char2=defaultPartner(G.char1);
   if(opts.seed!==undefined&&opts.seed!==null)G.levelSeedSalt=opts.seed;
+  else if(G.hand&&!opts.resume) // hand levels: new random glyphs each play
+    G.levelSeedSalt=(Math.random()*1e9)|0;
   setTouchLayout();G.clearWinner=0;
   genLevel(level);
   /* resume: same seeded terrain, spawn at the saved checkpoint,
@@ -4170,11 +4491,13 @@ function beginLevel(mode,level,opts){
   updateHUD();
   document.body.classList.add('playing');
   G.state='intro';
-  $('introTitle').textContent=G.resuming
-    ?'第 '+level+' 關，繼續出發！'
+  $('introTitle').textContent=G.hand?HAND_LEVELS[G.hand].label:
+    G.resuming?'第 '+level+' 關，繼續出發！'
     :'第 '+level+' 關 · '+(G.special?SPECIAL[G.special].label:G.theme.name);
   let text;
-  if(G.resuming)text='回來啦！這一關還是上次那條路，'+
+  if(G.hand&&!G.resuming)text=HAND_LEVELS[G.hand].intro+
+    ' 一個人先到終點就過關，掉下去吊著的人看準節奏按「爬！」自救喔。';
+  else if(G.resuming)text='回來啦！這一關還是上次那條路，'+
     (rs&&rs.checkpointOn?'從檢查點接著跑，':'從起點接著跑，')+
     '星星和掉下去的次數都幫你記著。一個人先到終點就過關喔！';
   else if(level===1&&!G.special)text=CHARS[G.char1].emoji+CHARS[G.char1].name+'和'+CHARS[G.char2].emoji+CHARS[G.char2].name+'被繩子綁在一起啦！從起點一起跑向終點，一個人先到就過關，繩子會把夥伴也拉過來慶祝。小心——一個掉下去，另一個也會被拖下去喔！掉下去別慌：吊著的人看準節奏按「爬！」，上面的人按住「拉住！」，就能爬上來。';
@@ -4203,7 +4526,7 @@ function beginLevel(mode,level,opts){
   else{goBtn.textContent='出發！';goBtn.disabled=false}
   show('introCard');
   if(opts.autoStart){show(null);G.state=opts.state||'play';G.sessionActive=true;return}
-  say(G.resuming?'回來啦，接著跑！':
+  say(G.hand?'這是我畫的關卡耶，出發！':G.resuming?'回來啦，接著跑！':
     level===1?(mode==='ai'?'跟緊我喔，我們一起跑！':'一起跑到終點吧！'):'第 '+level+' 關，出發！',2.6);
 }
 function startPlay(fromNet){
@@ -4221,9 +4544,9 @@ function restartLevel(fromNet){
   genLevel(lv);G.resuming=false;updateHUD();show(null);
   G.sessionActive=true;saveSession(true);
   document.body.classList.add('playing');G.state='play';
-  toast('第 '+lv+' 關，重新出發！');say('這次一定可以！',1.8);
+  toast(G.hand?HAND_LEVELS[G.hand].label+'，重新出發！':'第 '+lv+' 關，重新出發！');say('這次一定可以！',1.8);
   if(G.mode==='online'&&Net.role==='host')
-    Net.send({t:'level',level:lv,seed:G.levelSeedSalt,char1:G.char1,char2:G.char2,autoStart:true});
+    Net.send({t:'level',level:lv,seed:G.levelSeedSalt,char1:G.char1,char2:G.char2,hand:G.hand||null,autoStart:true});
 }
 function togglePause(fromNet){
   if(G.mode==='online'&&Net.role==='guest'&&!fromNet){Net.send({t:'cmd',cmd:'pause'});return}
@@ -4238,7 +4561,7 @@ function goHome(){
   G.state='home';document.body.classList.remove('playing');
   $('toast').classList.remove('show');
   if(CHARS[save.char]){G.char1=save.char;G.char2=save.char==='cookie'?'candy':'cookie'}
-genLevel(1);refreshHome();show('homeScreen');
+  G.hand=null;genLevel(1);refreshHome();show('homeScreen');
 }
 function levelClear(winner){
   G.rescue=null;
@@ -4262,7 +4585,7 @@ function levelClear(winner){
     confetti(cx(P1),cy(P1)-130);
   $('clearFalls').textContent='💦 掉下去 '+G.falls+' 次';
   $('clearTime').textContent='⏱ '+Math.round(G.time)+' 秒';
-  $('btnNext').textContent='下一關：第 '+(G.level+1)+' 關 ▶';
+  $('btnNext').textContent=G.hand?'下一關：第 '+(G.level+1)+' 關 ▶':'下一關：第 '+(G.level+1)+' 關 ▶';
   document.querySelector('#clearCard .cardTitle').textContent=
     '🎉 '+CHARS[G.char1].emoji+CHARS[G.char2].emoji+' 一起過關啦！';
   const winCh=winner?CHARS[winner===1?G.char1:G.char2]:null;
@@ -4276,7 +4599,8 @@ function nextLevel(fromNet){
   if(G.mode==='online'&&Net.role==='guest'&&!fromNet){Net.send({t:'cmd',cmd:'next'});toast('跟房主說了，下一關馬上來！');return}
   if(G.mode==='online'&&Net.role==='host'){
     const seed=(G.nextSeed!==null&&G.nextSeed!==undefined)?G.nextSeed:((Math.random()*1e9)|0);
-    Net.send({t:'level',level:G.level+1,seed,char1:G.char1,char2:G.char2});
+    Net.send({t:'level',level:G.level+1,seed,char1:G.char1,char2:G.char2,
+      hand:handOfLevel(G.level+1)});
     beginLevel('online',G.level+1,{seed});return;
   }
   beginLevel(G.mode,G.level+1,
@@ -4287,14 +4611,24 @@ function replayLevel(fromNet){
   if(G.mode==='online'&&Net.role==='guest'&&!fromNet){Net.send({t:'cmd',cmd:'replay'});toast('跟房主說了，再玩一次！');return}
   if(G.mode==='online'&&Net.role==='host'){
     const seed=(Math.random()*1e9)|0;
-    Net.send({t:'level',level:G.level,seed,char1:G.char1,char2:G.char2});
-    beginLevel('online',G.level,{seed});return;
+    Net.send({t:'level',level:G.level,seed,char1:G.char1,char2:G.char2,
+      hand:G.hand||null});
+    beginLevel('online',G.level,{seed,hand:G.hand||null});return;
   }
   beginLevel(G.mode,G.level);
 }
 
 $('btnAI').onclick=()=>{AudioSys.unlock();AudioSys.click();openSelect('ai',1)};
 $('btn2P').onclick=()=>{AudioSys.unlock();AudioSys.click();openSelect('2p',1)};
+let handMode='ai';
+$('handModeAI').onclick=()=>{AudioSys.unlock();AudioSys.click();handMode='ai';
+  $('handModeAI').classList.add('sel');$('handMode2P').classList.remove('sel')};
+$('handMode2P').onclick=()=>{AudioSys.unlock();AudioSys.click();handMode='2p';
+  $('handMode2P').classList.add('sel');$('handModeAI').classList.remove('sel')};
+$('btnHandWelcome').onclick=()=>{AudioSys.unlock();AudioSys.click();
+  openSelect(handMode,HAND_LEVELS.welcome.level,'welcome')};
+$('btnHandMusic').onclick=()=>{AudioSys.unlock();AudioSys.click();
+  openSelect(handMode,HAND_LEVELS.music.level,'music')};
 $('btnContinue').onclick=()=>{
   AudioSys.unlock();AudioSys.click();
   const sess=loadSession();
@@ -4320,7 +4654,7 @@ addEventListener('pointerdown',()=>AudioSys.unlock(),{once:true});
 
 
 /* ================= character select (ai / same-device) ================= */
-const Sel={mode:'ai',level:1,step:1,pick1:'candy',pick2:'cookie',resume:null};
+const Sel={mode:'ai',level:1,step:1,pick1:'candy',pick2:'cookie',resume:null,hand:null};
 function defaultPartner(mine){return mine==='cookie'?'candy':'cookie'}
 function renderCharGrid(el,mine,theirs,onPick,mineTag,theirsTag,theirsLocked){
   el.innerHTML='';
@@ -4337,8 +4671,9 @@ function renderCharGrid(el,mine,theirs,onPick,mineTag,theirsTag,theirsLocked){
     el.appendChild(b);
   }
 }
-function openSelect(mode,level){
+function openSelect(mode,level,hand){
   Sel.mode=mode;Sel.level=level;Sel.step=1;Sel.resume=null;
+  Sel.hand=hand||null;
   Sel.pick1=CHARS[save.char]?save.char:'candy';
   Sel.pick2=defaultPartner(Sel.pick1);
   document.body.classList.remove('playing');
@@ -4354,7 +4689,7 @@ function renderSelect(){
     renderCharGrid(grid,Sel.pick1,defaultPartner(Sel.pick1),k=>{
       Sel.pick1=k;save.char=k;persist();renderSelect();
     },'你選的','奶茶的',false);
-    $('btnSelectGo').textContent='出發！第 '+Sel.level+' 關';
+    $('btnSelectGo').textContent=Sel.hand?'出發！'+HAND_LEVELS[Sel.hand].label:'出發！第 '+Sel.level+' 關';
     $('btnSelectBack').textContent='← 返回';
   }else if(Sel.step===1){
     $('selectTitle').textContent='玩家1 選角色';
@@ -4369,7 +4704,7 @@ function renderSelect(){
     renderCharGrid(grid,Sel.pick2,Sel.pick1,k=>{
       if(k===Sel.pick1){toast('這隻被玩家1 選走啦，換一隻吧');return}
       Sel.pick2=k;renderSelect()},'玩家2選的','玩家1選了');
-    $('btnSelectGo').textContent='出發！第 '+Sel.level+' 關';
+    $('btnSelectGo').textContent=Sel.hand?'出發！'+HAND_LEVELS[Sel.hand].label:'出發！第 '+Sel.level+' 關';
     $('btnSelectBack').textContent='← 玩家1重選';
   }
 }
@@ -4379,10 +4714,11 @@ $('btnSelectGo').onclick=()=>{
   const char2=Sel.mode==='ai'?defaultPartner(Sel.pick1):Sel.pick2;
   if(Sel.mode==='ai'&&Sel.resume){
     const sess=Sel.resume;Sel.resume=null;
-    beginLevel('ai',sess.level,{seed:sess.seed,char1:Sel.pick1,char2,resume:sess});
+    beginLevel('ai',sess.level,{seed:sess.seed,char1:Sel.pick1,char2,resume:sess,
+      hand:sess.hand||null});
     return;
   }
-  beginLevel(Sel.mode,Sel.level,{char1:Sel.pick1,char2});
+  beginLevel(Sel.mode,Sel.level,{char1:Sel.pick1,char2,hand:Sel.hand||null});
 };
 $('btnSelectBack').onclick=()=>{
   AudioSys.unlock();AudioSys.click();
@@ -4403,7 +4739,7 @@ const Net={
   role:null,code:'',connected:false,connecting:false,transport:null,
   peer:null,conn:null,mqtt:null,leaving:false,frozen:false,
   session:Math.random().toString(36).slice(2,10),peerSession:null,
-  pick1:'candy',pick2:'cookie',hostLevel:1,desiredChar:null,
+  pick1:'candy',pick2:'cookie',hostLevel:1,hostHand:null,desiredChar:null,
   resumeSave:null,resumeMode:false,guestResume:null,snapSeen:false,busy:false,
   roomId:null,roomName:'',
   guestInput:{left:false,right:false,jumpHeld:false,jumpPressed:false},
@@ -4598,15 +4934,26 @@ function renderLobby(){
     $('btnNetStart').disabled=!Net.connected;
     $('btnNetStart').textContent=!Net.connected?'等朋友加入…'
       :(Net.resumeMode&&Net.resumeSave)
-        ?'繼續出發！第 '+Net.resumeSave.level+' 關 ▶'
+        ?'繼續出發！'+(Net.resumeSave.hand?HAND_LEVELS[Net.resumeSave.hand].label
+          :'第 '+Net.resumeSave.level+' 關')+' ▶'
+        :Net.hostHand?'出發！'+HAND_LEVELS[Net.hostHand].label+' ▶'
         :'出發！第 '+Net.hostLevel+' 關 ▶';
     const row=$('hostLevelRow');row.innerHTML='';
     for(let lv=1;lv<=save.highest;lv++){
       const b=document.createElement('button');
-      b.className='lvBtn'+(!Net.resumeMode&&lv===Net.hostLevel?' latest':'');
+      b.className='lvBtn'+(!Net.resumeMode&&!Net.hostHand&&lv===Net.hostLevel?' latest':'');
       b.textContent=lv;
       b.onclick=()=>{AudioSys.unlock();AudioSys.click();
-        Net.hostLevel=lv;Net.resumeMode=false;sendPicks();renderLobby()};
+        Net.hostLevel=lv;Net.hostHand=null;Net.resumeMode=false;sendPicks();renderLobby()};
+      row.appendChild(b);
+    }
+    for(const hk of['welcome','music']){
+      const b=document.createElement('button');
+      b.className='lvBtn handLvBtn'+(!Net.resumeMode&&Net.hostHand===hk?' latest':'');
+      b.textContent=HAND_LEVELS[hk].short;b.title=HAND_LEVELS[hk].label;
+      b.onclick=()=>{AudioSys.unlock();AudioSys.click();
+        Net.hostHand=hk;Net.hostLevel=HAND_LEVELS[hk].level;
+        Net.resumeMode=false;sendPicks();renderLobby()};
       row.appendChild(b);
     }
     $('btnNewCode').disabled=Net.connected;
@@ -4618,7 +4965,8 @@ function renderLobby(){
     $('resumeBtns').classList.remove('hidden');
     $('resumeInfo').classList.add('hidden');
     const rs=Net.resumeSave;
-    $('btnResumeOpt').textContent='▶ 繼續上次：第 '+rs.level+' 關'+
+    $('btnResumeOpt').textContent='▶ 繼續上次：'+
+      (rs.hand?HAND_LEVELS[rs.hand].label:'第 '+rs.level+' 關')+
       (rs.checkpointOn?'・檢查點':'・起點')+' '+
       CHARS[rs.char1].emoji+CHARS[rs.char2].emoji;
     $('btnResumeOpt').className=Net.resumeMode?'sel':'';
@@ -4627,7 +4975,9 @@ function renderLobby(){
     rbox.classList.remove('hidden');
     $('resumeBtns').classList.add('hidden');
     const info=$('resumeInfo');info.classList.remove('hidden');
-    info.textContent='▶ 繼續上次：第 '+Net.guestResume.level+' 關'+
+    info.textContent='▶ 繼續上次：'+
+      (Net.guestResume.hand?HAND_LEVELS[Net.guestResume.hand].label
+        :'第 '+Net.guestResume.level+' 關')+
       (Net.guestResume.checkpointOn?'・檢查點':'・起點')+'，等房主出發…';
   }else rbox.classList.add('hidden');
   const mine=host?Net.pick1:Net.pick2, theirs=host?Net.pick2:Net.pick1;
@@ -4738,7 +5088,8 @@ function myRoomCode(){
 }
 function hostResumeInfo(){
   return (Net.resumeMode&&Net.resumeSave)
-    ?{level:Net.resumeSave.level,checkpointOn:!!Net.resumeSave.checkpointOn}
+    ?{level:Net.resumeSave.level,checkpointOn:!!Net.resumeSave.checkpointOn,
+      hand:Net.resumeSave.hand||null}
     :null;
 }
 function sendPicks(){
@@ -4910,7 +5261,7 @@ function onNetMessage(msg,transport,conn){
     if(reconnecting&&G.mode==='online'){
       Net.frozen=false;show(null);
       document.body.classList.add('playing');
-      Net.send({t:'level',level:G.level,seed:G.levelSeedSalt,char1:G.char1,char2:G.char2,
+      Net.send({t:'level',level:G.level,seed:G.levelSeedSalt,char1:G.char1,char2:G.char2,hand:G.hand||null,
         autoStart:true,state:G.state==='pause'?'pause':'play'});
       toast('朋友回來啦，繼續跑！');
     }else{
@@ -4982,6 +5333,8 @@ function onNetMessage(msg,transport,conn){
       if(Net.role!=='guest')break;
       Net.pick1=normChar(msg.char1)||Net.pick1;Net.pick2=normChar(msg.char2)||Net.pick2;Net.frozen=false;
       beginLevel('online',msg.level,{seed:msg.seed,char1:msg.char1,char2:msg.char2,
+        hand:msg.hand!==undefined?msg.hand:
+          (msg.resume&&msg.resume.hand)||null,
         autoStart:msg.autoStart,state:msg.state,resume:msg.resume||null});
       if(msg.autoStart&&msg.state==='pause')show('pauseCard');
       break;
@@ -5057,7 +5410,7 @@ function leaveRoom(dest){
   Net.guestResume=null;
   G.mode='ai';document.body.classList.remove('playing');
   if(CHARS[save.char]){G.char1=save.char;G.char2=defaultPartner(save.char)}
-  genLevel(1);refreshHome();
+  G.hand=null;genLevel(1);refreshHome();
   if(dest==='online'){openOnline()}else{G.state='home';show('homeScreen')}
 }
 function netBackToLobby(fromNet){
@@ -5099,7 +5452,7 @@ function sendSnapshot(){
     rd:G.rescueDoneSeq?[G.rescueDoneSeq,G.rescueDoneLine]:null,
     key:G.key?[G.key.got?1:0,G.key.carrier||0]:null,
     bird:G.bird?[Math.round(G.bird.x),Math.round(G.bird.y)]:null,
-    weather:G.weather,dark:G.dark?1:0,special:G.special,
+    weather:G.weather,dark:G.dark?1:0,special:G.special,hand:G.hand||null,
     quake:G.quakeOn>0?1:0,
     sling:G.slings.map(sl=>[sl.occupant||0,Math.round(sl.charge*100)/100,
       sl.anchored||0]),
@@ -5172,6 +5525,7 @@ function applySnapshot(snap){
   if('weather' in snap)G.weather=snap.weather;
   if('dark' in snap)G.dark=!!snap.dark;
   if('special' in snap)G.special=snap.special;
+  if('hand' in snap&&snap.hand!==G.hand)G.hand=snap.hand||null;
   if(snap.quake)G.shake=Math.max(G.shake,5);
   if(snap.sling)snap.sling.forEach((v,i)=>{const sl=G.slings[i];
     if(sl){sl.occupant=v[0];sl.charge=v[1];sl.anchored=v[2]}});
@@ -5321,8 +5675,8 @@ $('btnOnlineBack').onclick=()=>{
 $('btnIntroBack').onclick=()=>{
   AudioSys.unlock();AudioSys.click();
   if(G.mode==='online'){goHome();return} // back to lobby
-  const mode=G.mode,lv=G.level,c1=G.char1,c2=G.char2;
-  openSelect(mode,lv);Sel.pick1=c1;Sel.pick2=c2;renderSelect();
+  const mode=G.mode,lv=G.level,c1=G.char1,c2=G.char2,hd=G.hand;
+  openSelect(mode,lv,hd);Sel.pick1=c1;Sel.pick2=c2;renderSelect();
 };
 $('btnDisconnectBack').onclick=()=>{AudioSys.click();leaveRoom('online')};
 $('btnNetStart').onclick=()=>{
@@ -5332,14 +5686,19 @@ $('btnNetStart').onclick=()=>{
     const rs=Net.resumeSave;
     const seed=(rs.seed!==null&&rs.seed!==undefined)?rs.seed:((Math.random()*1e9)|0);
     Net.send({t:'level',level:rs.level,seed,char1:Net.pick1,char2:Net.pick2,
+      hand:rs.hand||null,
       resume:{gen:rs.gen,checkpointOn:rs.checkpointOn,stars:rs.stars,
-        falls:rs.falls,time:rs.time,gate:rs.gate,keyGot:rs.keyGot}});
-    beginLevel('online',rs.level,{seed,char1:Net.pick1,char2:Net.pick2,resume:rs});
+        falls:rs.falls,time:rs.time,gate:rs.gate,keyGot:rs.keyGot,
+        hand:rs.hand||null}});
+    beginLevel('online',rs.level,{seed,char1:Net.pick1,char2:Net.pick2,resume:rs,
+      hand:rs.hand||null});
     return;
   }
   const seed=(Math.random()*1e9)|0;
-  Net.send({t:'level',level:Net.hostLevel,seed,char1:Net.pick1,char2:Net.pick2});
-  beginLevel('online',Net.hostLevel,{seed,char1:Net.pick1,char2:Net.pick2});
+  Net.send({t:'level',level:Net.hostLevel,seed,char1:Net.pick1,char2:Net.pick2,
+    hand:Net.hostHand||null});
+  beginLevel('online',Net.hostLevel,{seed,char1:Net.pick1,char2:Net.pick2,
+    hand:Net.hostHand||null});
 };
 $('btnCopyLink').onclick=async()=>{
   const link=$('inviteLink').value;
@@ -5398,7 +5757,7 @@ window.__TP={G,Net,Sel,CHARS,CHAR_KEYS,normChar,openSelect,openOnline,startHost,
   rescue:()=>G.rescue,startRescue,judgeRescuePress,needlePos:()=>G.rescue?needlePosOf(G.rescue):null,
   setNeedlePhase:ph=>{if(G.rescue)G.rescue.phase=ph},
   levelInfo:()=>({level:G.level,theme:G.theme.name,mechanics:G.mechanics.slice(),
-    special:G.special,weather:G.weather,dark:G.dark,
+    special:G.special,weather:G.weather,dark:G.dark,hand:G.hand||null,
     key:G.key?{got:G.key.got,carrier:G.key.carrier,x:Math.round(G.key.x),y:Math.round(G.key.y)}:null,
     bird:G.bird?{x:Math.round(G.bird.x),y:Math.round(G.bird.y)}:null,
     slings:G.slings.length,portals:G.portals.length,shrooms:G.shrooms.length,
