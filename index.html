@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>繩命共同體｜雙人綁繩跑酷</title>
-<!-- tied-parkour v17 fix AI portal loop: one-way portals (purple entry, cyan exit inert) + AI anti-loop memory/watchdog --><style>
+<!-- tied-parkour v18 wind overhaul + item boxes (spring shoes/magnet/shield/wings/long rope/star shower) + slingshot kept --><style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#2b2140;
     font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
@@ -382,6 +382,7 @@
   <div class="pill" id="hudStars">⭐ 0</div>
   <div class="pill" id="hudFalls">💦 0</div>
   <div class="pill hidden" id="hudKey">🔑</div>
+  <div class="pill hidden" id="hudItem">🎁</div>
   <div class="spacer"></div>
   <button class="iconBtn" id="btnSound" aria-label="聲音開關">🔊</button>
   <button class="iconBtn" id="btnPause" aria-label="暫停">⏸</button>
@@ -866,8 +867,11 @@ const AudioSys={
   doorOpen(){this.tone(392,784,0.4,'triangle',0.26);this.noise(0.35,0.08,700);
     [784,988,1175].forEach((f,i)=>this.tone(f,f,0.2,'sine',0.2,0.18+i*0.08))},
   shroom(){this.tone(140,980,0.42,'sine',0.36);this.tone(70,490,0.42,'triangle',0.2)},
-  slingCharge(c){this.tone(220+c*520,262+c*620,0.10,'triangle',0.06)},
-  slingLaunch(){this.noise(0.4,0.12,2100);this.tone(294,1319,0.44,'triangle',0.10)},
+  itemBox(){[784,988,1175,1568].forEach((f,i)=>this.tone(f,f,0.16,'triangle',0.22,i*0.06));
+    this.noise(0.18,0.07,3200)},
+  shieldPop(){this.tone(1175,587,0.3,'sine',0.24);this.noise(0.22,0.1,1800)},
+  slingCharge(c){this.tone(180+c*640,240+c*760,0.11,'triangle',0.075);this.noise(0.07,0.025+c*0.04,900+c*1400)},
+  slingLaunch(){this.noise(0.5,0.16,2600);this.tone(262,1568,0.5,'triangle',0.13);this.tone(131,784,0.4,'sine',0.10,0.03)},
   birdScreech(){this.tone(1760,1175,0.30,'triangle',0.085);this.tone(1976,1319,0.24,'sine',0.045,0.17)},
   meteorWarn(){this.tone(1568,1568,0.16,'triangle',0.11);this.tone(1568,1568,0.16,'triangle',0.11,0.19)},
   meteorHit(){this.noise(0.45,0.3,420);this.tone(110,45,0.45,'sine',0.34)},
@@ -893,9 +897,9 @@ const AudioSys={
     if(!this.ctx||!this.ambGain)return;
     const t=this.ctx.currentTime,m=this.themeMusic[this.themeIdx%7];
     const base=m.amb?(m.ambGain||0.01):0;
-    this.ambGain.gain.setTargetAtTime(Math.max(base,strength*0.05),t,0.45);
+    this.ambGain.gain.setTargetAtTime(Math.max(base,strength*0.09),t,0.35);
     this.ambFilter.type='lowpass';
-    this.ambFilter.frequency.setTargetAtTime(420+strength*980,t,0.45);
+    this.ambFilter.frequency.setTargetAtTime(480+strength*1500,t,0.35);
   },
   /* per-theme BGM （跟著主題切換）: each theme has its own melody,
      bass line, tempo, timbre and ambience bed. All WebAudio, no files.
@@ -956,7 +960,7 @@ const AudioSys={
     if(this.muted||!active)return;
     this.musicTimer-=dt; if(this.musicTimer>0)return;
     // gusts push the tempo up ~15%: 快走快走的感覺
-    this.musicTimer=m.step*(1-0.15*(this.windBoost||0));
+    this.musicTimer=m.step*(1-0.24*Math.min(1,this.windBoost||0));
     const sc=m.scale,deg=n=>sc[n%sc.length]+12*Math.floor(n/sc.length);
     const n=m.mel[this.step%32];
     if(n>=0){const f=m.root*Math.pow(2,deg(n)/12)*2;
@@ -1061,7 +1065,7 @@ const G={
   magnets:[],gravSwitches:[],gravDir:1,fountains:[],sizeShrooms:[],blocks:[],
   windmills:[],windmillTips:[],
   windState:{phase:'calm',t:2.6,dir:1,strength:0.22,scale:1,seq:0},
-  windPrompt:{text:'',t:0,kind:''},windParts:[],
+  windPrompt:{text:'',t:0,kind:''},windParts:[],itemBoxes:[],ropeMul:1,ropeMulT:0,
   startSign:{x:14,y:320},genOpts:null,autoPlay:false,
   checkpoint:{x:120,y:300},checkpointOn:false,goal:null,startPlat:null,
   falls:0,starsGot:0,starsTotal:0,time:0,fallTimer:0,shake:0,clearTimer:0,
@@ -1072,7 +1076,7 @@ const G={
 };
 function makePlayer(kind,x,y){return{kind,x,y,w:36,h:42,vx:0,vy:0,face:1,grounded:false,standing:null,
   coyote:0,jumpBuf:0,jumpHeld:false,jumpCut:false,squash:0,blink:Math.random()*3,stun:0,hurtCd:0,
-  hangT:0,hangCd:0,rescueT:0,hangSustain:0,heaveT:0,sizeMul:1,sizeT:0,bubble:false,bubbleCd:0,swing:null,swingCd:0,ai:{stuckT:0,lastX:x,waitT:0,jumpHoldT:0,hesitate:0,anchorT:0}}}
+  hangT:0,hangCd:0,rescueT:0,hangSustain:0,heaveT:0,sizeMul:1,sizeT:0,bubble:false,bubbleCd:0,swing:null,swingCd:0,item:null,itemT:0,itemMax:1,shield:false,wingsGrace:0,ai:{stuckT:0,lastX:x,waitT:0,jumpHoldT:0,hesitate:0,anchorT:0}}}
 let P1=makePlayer('candy',90,258),P2=makePlayer('cookie',160,258);
 const cx=p=>p.x+p.w/2, cy=p=>p.y+p.h/2, feet=p=>p.y+p.h;
 
@@ -1080,6 +1084,43 @@ const cx=p=>p.x+p.w/2, cy=p=>p.y+p.h/2, feet=p=>p.y+p.h;
    Discrete numbered levels: fixed start platform （起點） on the left,
    goal platform （終點） on the right, generated middle that is always
    traversable (gap/height limits derived from jump physics). */
+const ITEMS={
+ spring:{icon:'👟',label:'彈簧鞋',dur:15,msg:'👟 彈簧鞋！跳超高！'},
+ magnet:{icon:'🧲',label:'磁鐵',dur:15,msg:'🧲 磁鐵！星星飛過來啦！'},
+ shield:{icon:'🛡️',label:'護盾',dur:0,msg:'🛡️ 護盾！擋一次尖刺！'},
+ wings:{icon:'🪽',label:'翅膀',dur:15,msg:'🪽 翅膀！按住跳慢慢飛！'},
+ longrope:{icon:'🪢',label:'長繩子',dur:16,msg:'🪢 長繩子！兩個人可以離更遠！'},
+ stars:{icon:'⭐',label:'星星雨',dur:0,msg:'⭐ 星星雨！快撿星星！'},
+};
+const ITEM_KEYS=Object.keys(ITEMS);
+function ropeLen(){return ROPE*(G.ropeMul||1)}
+function grantItem(p,type){
+  const it=ITEMS[type];if(!it)return;
+  AudioSys.itemBox();sparkle(cx(p),cy(p)-30);confetti(cx(p),cy(p)-40);
+  toast(it.msg);say(p===P2?it.label+'！':it.msg,1.8);
+  if(type==='shield'){p.shield=true;p.item='shield';p.itemT=0;p.itemMax=1}
+  else if(type==='longrope'){G.ropeMul=1.6;G.ropeMulT=it.dur;
+    p.item='longrope';p.itemT=it.dur;p.itemMax=it.dur}
+  else if(type==='stars'){
+    for(let i=0;i<8;i++)G.stars.push({x:cx(p)-160+i*46,
+      y:cy(p)-150-Math.sin(i/7*Math.PI)*70,got:false,ph:i,hidden:false,bonus:true});
+    G.starsTotal=G.stars.length;updateHUD();
+  }
+  else{p.item=type;p.itemT=it.dur;p.itemMax=it.dur}
+  updateItemHUD(true);
+}
+function updateItemHUD(force){
+  const el=$('hudItem');if(!el)return;
+  const parts=[];
+  for(const p of[P1,P2]){
+    if(p.shield)parts.push('🛡️');
+    else if(p.item&&p.itemT>0)parts.push(ITEMS[p.item].icon+' '+Math.ceil(p.itemT)+'s');
+  }
+  if(G.ropeMulT>0&&!parts.some(x=>x.includes('🪢')))parts.push('🪢 '+Math.ceil(G.ropeMulT)+'s');
+  const txt=parts.join(' ');
+  if(force||el.textContent!==txt){el.textContent=txt;
+    el.classList.toggle('hidden',!txt)}
+}
 function genLevel(level){
   const rng=mulberry((level*7919+G.levelSeedSalt)>>>0);
   const R=(a,b)=>a+rng()*(b-a), RI=(a,b)=>Math.floor(R(a,b+1));
@@ -1095,7 +1136,14 @@ function genLevel(level){
   const pool=unlockedPool(level);
   const pickFrom=(arr,n,exclude)=>{
     const c=arr.filter(m=>!(exclude||[]).includes(m)),out=[];
-    while(out.length<n&&c.length)out.push(c.splice(RI(0,c.length-1),1)[0]);
+    // v18: wind and slingshot weighted up — players asked for more of both
+    const weight=m=>m==='wind'?3.2:m==='sling'?2.6:1;
+    while(out.length<n&&c.length){
+      let tot=0;for(const m of c)tot+=weight(m);
+      let r=rng()*tot,idx=0;
+      while(idx<c.length-1&&(r-=weight(c[idx]))>0)idx++;
+      out.push(c.splice(idx,1)[0]);
+    }
     return out;
   };
   const newMechs=Object.keys(MECH_UNLOCK).filter(m=>MECH_UNLOCK[m]===level&&m!=='dark');
@@ -1136,7 +1184,7 @@ function genLevel(level){
   if(opts.weather!==undefined)G.weather=opts.weather;
   else if(level<=2)G.weather=null;
   else{const wr=rng();
-    G.weather=wr<0.40?null:wr<0.55?'rain':wr<0.70?'quake':wr<0.85?'meteor'
+    G.weather=wr<0.32?null:wr<0.47?'rain':wr<0.60?'quake':wr<0.73?'meteor'
       :(level>=5?'wind':'rain')}
   if(G.special==='slide'&&G.weather&&G.weather!=='rain')G.weather=null;
   if(G.special==='tower'&&G.weather==='meteor')G.weather='quake';
@@ -1151,15 +1199,17 @@ function genLevel(level){
      Mechanic wind = full strength in its zones; weather wind = milder
      but everywhere. */
   G.windDir=rng()<0.66?1:-1;
-  G.windState={phase:'calm',t:R(2.2,3.4),dir:G.windDir,strength:0.22,
-    scale:mechs.includes('wind')?1:(G.weather==='wind'?0.55:0),seq:0};
+  G.windState={phase:'warn',t:0.85,dir:G.windDir,strength:0.62,
+    scale:mechs.includes('wind')?(G.windDir<0?0.88:1):(G.weather==='wind'?0.8:0),seq:0};
   G.windPrompt={text:'',t:0,kind:''};G.windParts=[];
   G.platforms=[];G.pads=[];G.spikes=[];G.hammers=[];G.winds=[];G.stars=[];
   G.plates=[];G.gate=null;G.shrooms=[];G.portals=[];G.slings=[];G.key=null;G.props=[];
   G.swings=[];G.bubbleZone=null;G.boxes=[];G.notes=[];G.notesDoor=false;
   G.magnets=[];G.gravSwitches=[];G.gravDir=1;G.fountains=[];G.sizeShrooms=[];
   G.blocks=[];G.windmills=[];G.windmillTips=[];
-  for(const p of[P1,P2]){p.bubble=false;p.swing=null;p.sizeMul=1;p.sizeT=0;p.h=42;p.w=36}
+  for(const p of[P1,P2]){p.bubble=false;p.swing=null;p.sizeMul=1;p.sizeT=0;p.h=42;p.w=36;
+    p.item=null;p.itemT=0;p.shield=false;p.wingsGrace=0}
+  G.ropeMul=1;G.ropeMulT=0;G.itemBoxes=[];
   G.keyDoor=mechs.includes('key');G.notesDoor=mechs.includes('notes');
   G.bird=G.special==='bird'?{x:-460,y:220,flap:0}:null;
   G.meteors=[];G.extraCheckpoints=[];G.weatherT=0;G.quakeT=R(6,10);G.quakeOn=0;G.meteorT=R(3.5,5.5);
@@ -1175,6 +1225,23 @@ function genLevel(level){
   const addStars=(x,y,n,hidden)=>{for(let i=0;i<n;i++)G.stars.push({x:x+i*46,
     y:y-Math.sin(i/(n-1||1)*Math.PI)*26,got:false,ph:rng()*6,hidden:!!hidden})};
   const snowIce=()=>G.themeIdx===2&&rng()<0.55?'ice':'normal';
+  // 🎁 item boxes: 1-2 per level from L4, on/near the route
+  const placeItemBoxes=()=>{
+    G.itemBoxes=[];
+    if(level<4||opts.noItems)return;
+    const cand=G.platforms.filter(pl=>pl.w>=190&&
+      !['start','goal','checkpoint','magnetCeil','gravCeil','cloud','vanish'].includes(pl.type));
+    if(!cand.length)return;
+    const n=level>=9?2:1;
+    const sorted=cand.slice().sort((a,b)=>a.x-b.x);
+    for(let i=0;i<n;i++){
+      const frac=n===1?R(0.3,0.65):(i===0?R(0.18,0.4):R(0.6,0.85));
+      const pl=sorted[Math.min(sorted.length-1,Math.floor(frac*sorted.length))];
+      const type=ITEM_KEYS[RI(0,ITEM_KEYS.length-1)];
+      G.itemBoxes.push({x:pl.x+pl.w*R(0.3,0.7),y:pl.baseY-66,type,
+        opened:false,ph:rng()*6,pop:0});
+    }
+  };
 
   if(G.special==='tower'){
     const start=addPlat(-60,320,460,'start');G.startPlat=start;
@@ -1209,6 +1276,7 @@ function genLevel(level){
     addStars(60,gy-86,3);
     addStars(90,320-5*108-190,5,true); // hidden route
     G.levelEndX=460;G.fallY=320+475;
+    placeItemBoxes();
     G.starsTotal=G.stars.length;respawn(true);return;
   }
   if(G.special==='slide'){
@@ -1245,6 +1313,7 @@ function genLevel(level){
     addStars(goal.x+50,gy-84,3);
     G.levelEndX=goal.x+goal.w;
     G.fallY=Math.max(...G.platforms.map(p=>p.baseY))+475;
+    placeItemBoxes();
     G.starsTotal=G.stars.length;respawn(true);return;
   }
 
@@ -1285,7 +1354,7 @@ function genLevel(level){
       G.winds.push({x:segX0,y:minY-200,w:Math.max(200,segX1-segX0),h:250,
         dir:G.windDir,force:G.windDir*(G.windDir>0?1250:900)});
       if(!G.mechanics.includes('wind'))G.mechanics.push('wind');
-      G.windState.scale=Math.max(G.windState.scale,0.85);
+      G.windState.scale=Math.max(G.windState.scale,1);
     }else if(extra==='spikes'&&widest&&widest.w>270){
       G.spikes.push({x:widest.x+widest.w-70,y:widest.baseY,w:52});
     }else if(extra==='ice'){
@@ -1325,7 +1394,9 @@ function genLevel(level){
     if(mech==='key'&&keyUsed)mech=null;
     if(mech==='sling'&&slingUsed)mech=null;
     if(mech==='portal'&&portalUsed)mech='moving';
-    const gap=R(gapMax*0.55,gapMax);
+    let gap=R(gapMax*0.55,gapMax);
+    // v18 fairness: level-wide headwind shrinks required jumps
+    if(G.windDir<0&&(mechs.includes('wind')||G.weather==='wind'))gap*=0.68;
     let dy=R(-upMax,95);let ny=clamp(curY+dy,120,430);
     if(curY<190)ny=clamp(curY+R(70,160),190,410); // come back down after high ledges
     dy=ny-curY;
@@ -1527,6 +1598,7 @@ function genLevel(level){
   addStars(goal.x+40,gy-80,3);
   G.levelEndX=goal.x+goal.w;
   G.fallY=Math.max(...G.platforms.map(p=>p.baseY))+475;
+  placeItemBoxes();
   G.starsTotal=G.stars.length;
   respawn(true);
 }
@@ -1761,6 +1833,11 @@ function aiInput(dt,me,partner){
     if(po.x>cx(me)+6&&po.x-cx(me)<330&&Math.abs(feet(me)-po.y)<70&&
        (po.tx>po.x||cx(partner)>po.x||G.special==='tower')){targetX=po.x;break}
   }
+  // item box ahead: go open it 🎁
+  if(targetX===null)for(const ib of (G.itemBoxes||[])){
+    if(!ib.opened&&ib.x>cx(me)+4&&ib.x-cx(me)<330&&Math.abs(feet(me)-66-ib.y)<120){
+      targetX=ib.x;break}
+  }
   // mushroom ahead with a high ledge after it: go stomp it
   if(targetX===null)for(const sh of G.shrooms){
     if(sh.x>cx(me)+4&&sh.x-cx(me)<300&&Math.abs(feet(me)-sh.y)<60){
@@ -1819,9 +1896,15 @@ function aiInput(dt,me,partner){
     const wnd=windAt(me);
     if(wnd&&me.grounded&&dir>0&&G.special!=='bird'){
       const gapAhead=!groundAhead(cx(me),feet(me),1);
-      if(wnd.dir<0&&wnd.phase==='gust'&&(gapAhead||wnd.strength>0.72))dir=0;
+      ai.windWait=(ai.windWait||0)+dt;
+      if(wnd.dir<0&&wnd.phase==='gust'&&gapAhead&&ai.windWait<2.4)dir=0;
       else if(wnd.dir<0&&wnd.phase==='warn'&&gapAhead&&
-              Math.abs(cx(me)-targetX)>300)dir=0;
+              Math.abs(cx(me)-targetX)>300&&ai.windWait<1.2)dir=0;
+      else ai.windWait=0;
+      // tailwind gust: brake before gaps so we don't overshoot
+      if(wnd.dir>0&&wnd.phase==='gust'&&me.vx>430&&gapAhead)dir=-1;
+      if(wnd.dir>0&&me.vx>610)dir=-1; // too fast: brake
+      if(wnd.dir>0&&G.goal&&cx(me)>G.goal.zoneL-260&&me.vx>340)dir=-1;
     }
   }
   out.left=dir<0;out.right=dir>0;
@@ -1860,6 +1943,7 @@ function aiInput(dt,me,partner){
         ai.stuckT=0;ai.stuckRefX=cx(me)}}
   }else{ai.stuckT=0;ai.stuckRefX=cx(me)}
   out.jumpHeld=ai.jumpHoldT>0;
+  if(me.item==='wings'&&!me.grounded&&me.vy>90)out.jumpHeld=true; // glide
   return out;
 }
 function hammerHead(h){
@@ -1874,6 +1958,30 @@ function setPlayerSize(p,mul){
 }
 function notesGotCount(){return G.notes.filter(n=>n.got).length}
 function updateNewMechanics(dt){
+  // 🎁 item boxes + active item timers
+  for(const ib of (G.itemBoxes||[])){
+    if(ib.pop>0)ib.pop-=dt;
+    if(ib.opened)continue;
+    for(const p of[P1,P2])if(dist(cx(p),cy(p),ib.x,ib.y)<54){
+      ib.opened=true;ib.pop=0.45;grantItem(p,ib.type);break}
+  }
+  for(const p of[P1,P2]){
+    if(p.wingsGrace>0)p.wingsGrace-=dt;
+    if(p.itemT>0){p.itemT-=dt;
+      if(p.itemT<=0){if(p.item==='wings')p.wingsGrace=2.2;
+        if(p.item!=='shield')p.item=null;p.itemT=0}}
+    if(p.item==='magnet'&&p.itemT>0)for(const st of G.stars){
+      if(st.got)continue;const d=dist(cx(p),cy(p),st.x,st.y);
+      if(d<270&&d>4){st.x+=(cx(p)-st.x)*Math.min(1,dt*5.5);
+        st.y+=(cy(p)-st.y)*Math.min(1,dt*5.5)}}
+    if(p.item==='wings'&&!p.grounded&&Math.random()<dt*9)
+      G.particles.push({x:cx(p)+(Math.random()-0.5)*44,y:cy(p)+8,
+        vx:-p.vx*0.25,vy:36,life:0.8,t:0,r:3.4,col:'rgba(255,255,255,0.9)',grav:60});
+  }
+  if(G.ropeMulT>0){G.ropeMulT-=dt;
+    G.ropeMul=G.ropeMulT>3?1.6:1+0.6*Math.max(0,G.ropeMulT)/3;
+    if(G.ropeMulT<=0){G.ropeMul=1;G.ropeMulT=0}}
+  updateItemHUD();
   // crates: gravity, land on platforms, respawn if lost in a pit
   for(const b of G.boxes){
     const ox=b.x;
@@ -2014,10 +2122,10 @@ function stepPlayer(p,inp,dt,speedMul){
   const wnd=windAt(p);
   p.windLean=wnd?wnd.dir*wnd.strength:0;
   let maxSp=speed*(onSlide?1.65:onIce?1.12:1);
-  if(wnd&&dir===wnd.dir&&wnd.dir>0)maxSp+=330*wnd.strength; // tailwind run boost
-  if(wnd&&dir!==0&&dir!==wnd.dir)maxSp=Math.max(86,maxSp-205*wnd.strength);
+  if(wnd&&dir===wnd.dir&&wnd.dir>0)maxSp+=400*wnd.strength; // tailwind run boost (v18: shoves you)
+  if(wnd&&dir!==0&&dir!==wnd.dir)maxSp=Math.max(72,maxSp-215*wnd.strength);
   let accelEff=accel;
-  if(wnd&&dir!==0&&dir!==wnd.dir)accelEff=accel*(1-0.62*wnd.strength);
+  if(wnd&&dir!==0&&dir!==wnd.dir)accelEff=accel*(1-0.65*Math.min(1,wnd.strength));
   if(dir!==0){
     if(Math.abs(p.vx)>maxSp&&Math.sign(p.vx)===dir)
       p.vx-=Math.sign(p.vx)*Math.min(Math.abs(p.vx)-maxSp,1500*dt); // keep momentum, decay gently
@@ -2025,7 +2133,7 @@ function stepPlayer(p,inp,dt,speedMul){
   }
   else if(p.grounded&&onIce)p.vx=lerp(p.vx,0,1-Math.pow(0.55,dt)); // ice: barely brakes
   else if(p.grounded&&slippery)p.vx=lerp(p.vx,0,1-Math.pow(0.004,dt));
-  else if(p.grounded)p.vx=lerp(p.vx,0,1-Math.pow(0.000001,dt));
+  else if(p.grounded&&!(wnd&&wnd.dir>0))p.vx=lerp(p.vx,0,1-Math.pow(0.000001,dt));
   else p.vx=lerp(p.vx,0,1-Math.pow(0.35,dt));
   if(onSlide&&p.stun<=0){ // downhill: gravity pulls you along
     p.vx=Math.min(p.vx+620*dt,470);
@@ -2038,12 +2146,12 @@ function stepPlayer(p,inp,dt,speedMul){
   // Standing still grounded = brace, barely pushed. Calm windows
   // between gusts are the time to cross headwind gaps.
   if(wnd){
-    const windSpeed=wnd.dir*(wnd.dir>0?680:345)*wnd.strength;
+    const windSpeed=wnd.dir*(wnd.dir>0?760:395)*wnd.strength;
     let k;
-    if(!p.grounded)k=2.15;
-    else if(dir===0)k=0.055;                   // brace: barely budges
-    else if(dir===wnd.dir)k=0.62;              // running with it
-    else k=0.5;                                // pushing into it
+    if(!p.grounded)k=2.5;
+    else if(dir===0)k=wnd.dir>0?0.42:0.07;     // tailwind carries idle; headwind brace holds
+    else if(dir===wnd.dir)k=0.95;              // running with it: carried
+    else k=0.72;                               // pushing into it: shoved back
     p.vx+=(windSpeed-p.vx)*Math.min(1,k*dt);
     if(p.grounded&&dir===0&&Math.abs(p.vx)<26)p.vx=lerp(p.vx,0,Math.min(1,dt*7));
   }
@@ -2079,7 +2187,10 @@ function stepPlayer(p,inp,dt,speedMul){
     p.vx=540+460*c;p.vy=-(500+330*c);
     p.grounded=false;p.standing=null;p.jumpCut=true;p.squash=-0.55;p.face=1;
     p.slingT=0.9;
-    AudioSys.slingLaunch();puff(cx(p),feet(p),12);
+    AudioSys.slingLaunch();puff(cx(p),feet(p),20);sparkle(cx(p),cy(p));
+    for(let i=0;i<14;i++)G.particles.push({x:cx(p)-i*9,y:cy(p)+(Math.random()-0.5)*26,
+      vx:-260-Math.random()*220,vy:(Math.random()-0.5)*60,t:0,life:0.42,
+      r:3.5,col:'#ffd94d',grav:0});
     say(p===P2?'咻——我飛啦！':'咻——！',1.4);
     p.jumpBuf=0;
   }else if(!inSling){
@@ -2102,7 +2213,8 @@ function stepPlayer(p,inp,dt,speedMul){
   if(p.magOn)grav=-1;
   p.grav=grav;
   if(p.jumpBuf>0&&p.stun<=0&&p.coyote>0){
-    p.vy=-JUMP_V*grav;p.grounded=false;p.standing=null;p.coyote=0;p.jumpBuf=0;
+    p.vy=-JUMP_V*(p.item==='spring'?1.42:1)*grav;p.grounded=false;p.standing=null;p.coyote=0;p.jumpBuf=0;
+    if(p.item==='spring')AudioSys.boing();
     p.squash=-0.35;AudioSys.jump();puff(cx(p),grav>0?feet(p):p.y,5);
   }
   if(!inp.jumpHeld&&!p.jumpCut){
@@ -2111,6 +2223,15 @@ function stepPlayer(p,inp,dt,speedMul){
   }
   if(p.grounded)p.jumpCut=false;
   p.vy=clamp(p.vy+GRAV*grav*dt,-1150,1150);
+  // 🪽 wings: hold jump to glide/flutter (grace glide after expiry)
+  if(grav>0&&!p.grounded&&inp.jumpHeld&&
+     (p.item==='wings'||p.wingsGrace>0)&&p.vy>-40){
+    const cap=p.item==='wings'?95:190;
+    p.vy=lerp(p.vy,cap,Math.min(1,dt*5));
+    if(Math.random()<dt*10)G.particles.push({x:cx(p)+(Math.random()-0.5)*40,
+      y:cy(p)+10,vx:-p.vx*0.2,vy:30,life:0.7,t:0,r:3.2,
+      col:'rgba(255,255,255,0.9)',grav:50});
+  }
   // fountain jet carries you up
   p.inFountain=false;
   for(const f of G.fountains){
@@ -2176,6 +2297,9 @@ function stepPlayer(p,inp,dt,speedMul){
     if(best){
       p.y=bestTop-p.h;
       if(!wasGrounded&&fallSpeed>260){p.squash=clamp(fallSpeed/1600,0.15,0.5);AudioSys.land();puff(cx(p),bestTop,6)}
+      if(!wasGrounded&&p.item==='spring'&&fallSpeed>520){
+        p.vy=-640;p.grounded=false;p.standing=null;p.squash=-0.5;
+        AudioSys.boing();puff(cx(p),bestTop,8)}
       p.vy=0;p.grounded=true;p.standing=best;
     }
   }else if(grav<0&&p.vy<=40){
@@ -2285,7 +2409,7 @@ function ropeConstraint(dt){
      Grounded partner shares less of the pull (anchor holds). */
   const dx=cx(b)-cx(a),dy=cy(b)-cy(a),d=Math.hypot(dx,dy);
   if(d===0)return;
-  const ux=dx/d,uy=dy/d,stretch=d-ROPE;
+  const ux=dx/d,uy=dy/d,stretch=d-ropeLen();
   G.ropeStretch=stretch;
   const rel=(b.vx-a.vx)*ux+(b.vy-a.vy)*uy; // separating speed
   const wa=a.grounded?0.32:1,wb=b.grounded?0.32:1,tot=wa+wb;
@@ -2359,6 +2483,11 @@ function checkEvents(dt){
         continue;
       }
       if(cx(p)>s.x+8&&cx(p)<s.x+s.w-8&&feet(p)>s.y-16&&feet(p)<s.y+22&&p.vy>-260){
+        if(p.shield){p.shield=false;if(p.item==='shield')p.item=null;
+          p.vy=-560;p.vx=(cx(p)>s.x+s.w/2?1:-1)*300;p.grounded=false;
+          p.standing=null;p.hurtCd=1.2;AudioSys.shieldPop();
+          toast('🛡️ 護盾擋住啦！');sparkle(cx(p),cy(p));updateItemHUD(true);
+          continue}
         failTogether('spikes');return}
     }
     // hammer knockback
@@ -2369,6 +2498,9 @@ function checkEvents(dt){
       const t=clamp((wx*vx+wy*vy)/(vx*vx+vy*vy),0,1);
       const px=h.x+vx*t,py=h.y+vy*t;
       if(dist(cx(p),cy(p),px,py)<34){
+        if(p.shield){p.shield=false;if(p.item==='shield')p.item=null;
+          p.hurtCd=1.2;AudioSys.shieldPop();toast('🛡️ 護盾擋住啦！');
+          sparkle(cx(p),cy(p));updateItemHUD(true);continue}
         const dir=cx(p)>=h.x?1:-1;
         p.vx=dir*540;p.vy=-430;p.grounded=false;p.standing=null;p.stun=0.35;p.hurtCd=0.9;
         AudioSys.hurt();G.shake=6;say(p===P2?'哎喲！':'',1.2);puff(cx(p),cy(p),8);
@@ -2532,7 +2664,8 @@ function windActive(){return G.windState&&G.windState.scale>0&&(G.winds.length||
 function windAt(p){
   const ws=G.windState;
   if(!ws||ws.scale<=0)return null;
-  let inside=G.weather==='wind';
+  // v18: wind mechanic/weather = whole level blows, not one small zone
+  let inside=G.weather==='wind'||G.mechanics.includes('wind');
   if(!inside)for(const w of G.winds)
     if(cx(p)>w.x&&cx(p)<w.x+w.w&&cy(p)>w.y&&cy(p)<w.y+w.h){inside=true;break}
   if(!inside)return null;
@@ -2545,13 +2678,13 @@ function windPromptShow(text,kind){
 function spawnWindParts(dt){
   const ws=G.windState;
   if(!windActive()||G.state!=='play')return;
-  const rate=ws.phase==='gust'?46:ws.phase==='warn'?22:7;
-  if(Math.random()<dt*rate&&G.windParts.length<130){
+  const rate=ws.phase==='gust'?110:ws.phase==='warn'?60:34;
+  if(Math.random()<dt*rate&&G.windParts.length<240){
     const dir=ws.dir;
     G.windParts.push({
       x:G.cam.x-dir*(VW/G.cam.zoom/2+60)+ (Math.random()-0.5)*160,
       y:G.cam.y+(Math.random()-0.62)*(VH/G.cam.zoom),
-      vx:dir*(430+760*ws.strength)*(0.75+Math.random()*0.5),
+      vx:dir*(560+980*ws.strength)*(0.75+Math.random()*0.55),
       vy:(Math.random()-0.5)*70,life:1.5+Math.random(),t:0,
       r:3+Math.random()*5,rot:Math.random()*6,
       col:['#8fe388','#ffd9ec','#fff3b0','#b8f1cc'][Math.floor(Math.random()*4)]});
@@ -2570,22 +2703,22 @@ function updateWind(dt){
   ws.t-=dt;
   const ease=(a,b,f)=>a+(b-a)*f;
   if(ws.phase==='calm'){
-    ws.strength=ease(ws.strength,0.22,Math.min(1,dt*2));
-    if(ws.t<=0){ws.phase='warn';ws.t=1.15;ws.seq++;
+    ws.strength=ease(ws.strength,0.58,Math.min(1,dt*2.4));
+    if(ws.t<=0){ws.phase='warn';ws.t=0.85;ws.seq++;
       windPromptShow('風要來了！💨','warn');
       say('風要來了，站穩喔！',1.5)}
   }else if(ws.phase==='warn'){
-    ws.strength=ease(0.22,0.58,1-Math.max(0,ws.t)/1.15);
-    if(ws.t<=0){ws.phase='gust';ws.t=2.5+Math.random()*1.2;ws.seq++;
+    ws.strength=ease(0.58,0.86,1-Math.max(0,ws.t)/0.85);
+    if(ws.t<=0){ws.phase='gust';ws.t=3.8+Math.random()*1.8;ws.seq++;
       if(ws.dir>0){windPromptShow('快走快走！💨','tail');
         say('順風！快走快走！',1.6)}
       else windPromptShow('逆風！站穩頂住！💨','head')}
   }else if(ws.phase==='gust'){
-    ws.strength=ease(ws.strength,1,Math.min(1,dt*3.2));
-    if(ws.t<=0){ws.phase='ease';ws.t=1.25;ws.seq++}
-  }else{ // ease
-    ws.strength=ease(1,0.22,1-Math.max(0,ws.t)/1.25);
-    if(ws.t<=0){ws.phase='calm';ws.t=2.3+Math.random()*1.4;ws.seq++}
+    ws.strength=ease(ws.strength,ws.dir>0?1.18:0.95,Math.min(1,dt*3.6));
+    if(ws.t<=0){ws.phase='ease';ws.t=0.9;ws.seq++}
+  }else{ // ease back to strong base wind (never truly calm)
+    ws.strength=ease(ws.dir>0?1.18:0.95,0.58,1-Math.max(0,ws.t)/0.9);
+    if(ws.t<=0){ws.phase='calm';ws.t=1.1+Math.random()*0.9;ws.seq++}
   }
   spawnWindParts(dt);
   AudioSys.windBoost=ws.strength*ws.scale;
@@ -3277,6 +3410,33 @@ function drawWorld(t){
     ctx.fillStyle='rgba(255,255,255,0.95)';ctx.font='900 21px sans-serif';ctx.textAlign='center';
     ctx.fillText(w.dir>0?'💨 風 →→':'←← 風 💨',w.x+w.w/2,w.y+30);
   }
+  // 🎁 item boxes: cute gift boxes bobbing over the route
+  for(const ib of (G.itemBoxes||[])){
+    if(ib.opened&&ib.pop<=0)continue;
+    const bobY=Math.sin(t*3+ib.ph)*5,sc=ib.opened?1+ib.pop*0.9:1;
+    ctx.save();ctx.translate(ib.x,ib.y+bobY);ctx.scale(sc,sc);
+    if(ib.opened)ctx.globalAlpha=Math.max(0,ib.pop/0.45);
+    ctx.fillStyle='#ff6ba8';rr(-24,-22,48,44,9);ctx.fill();
+    ctx.strokeStyle='#8a3a5a';ctx.lineWidth=3;rr(-24,-22,48,44,9);ctx.stroke();
+    ctx.fillStyle='#ffd166';ctx.fillRect(-6,-22,12,44);ctx.fillRect(-24,-6,48,11);
+    ctx.font='22px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('🎁',0,-34);
+    ctx.restore();ctx.globalAlpha=1;
+  }
+  // shield bubbles + wings around players
+  for(const p of[P1,P2]){
+    if(p.shield){ctx.save();ctx.strokeStyle='rgba(120,220,255,0.9)';
+      ctx.lineWidth=3.5;ctx.fillStyle='rgba(160,230,255,0.16)';
+      ctx.beginPath();ctx.arc(cx(p),cy(p),46+Math.sin(t*4)*3,0,6.283);
+      ctx.fill();ctx.stroke();ctx.restore()}
+    if(p.item==='wings'){ctx.font='30px sans-serif';ctx.textAlign='center';
+      const flap=Math.sin(t*14)*6;
+      ctx.fillText('🪽',cx(p)-40,cy(p)-16-flap);
+      ctx.save();ctx.translate(cx(p)+40,cy(p)-16+flap);ctx.scale(-1,1);
+      ctx.fillText('🪽',0,0);ctx.restore()}
+    if(p.item&&p.item!=='shield'){ctx.font='21px sans-serif';ctx.textAlign='center';
+      ctx.fillText(ITEMS[p.item].icon,cx(p),p.y-34)}
+  }
   // mechanic segment signs (v16 props)
   for(const pr of G.props){
     ctx.fillStyle='#7a5230';ctx.fillRect(pr.x-3,pr.y-46,6,46);
@@ -3626,9 +3786,9 @@ function drawWorld(t){
 }
 function drawRope(t){
   const ax=cx(P1),ay=feet(P1)-CHARS[G.char1].h*0.36,bx=cx(P2),by=feet(P2)-CHARS[G.char2].h*0.36;
-  const d=dist(ax,ay,bx,by),taut=d>ROPE*0.96||!!G.rescue;
-  const stretch=Math.max(0,d-ROPE);
-  const slack=clamp(1-d/ROPE,0,1);
+  const d=dist(ax,ay,bx,by),taut=d>ropeLen()*0.96||!!G.rescue;
+  const stretch=Math.max(0,d-ropeLen());
+  const slack=clamp(1-d/ropeLen(),0,1);
   const sag=slack*86+6;
   const wFlut=windActive()?G.windState.dir*G.windState.strength:0;
   const mx=(ax+bx)/2+wFlut*30+Math.sin(t*13)*9*Math.abs(wFlut),
@@ -3738,7 +3898,7 @@ function drawChar(p,t,kind){
   if(G.rescue&&(p===P1?1:2)===G.rescue.dangler)
     tilt+=Math.sin(t*9)*0.05-Math.max(0,p.heaveT)*0.35;
   if(G.state==='falling')tilt+=Math.sin(t*9+(p===P2?1.6:0))*0.32;
-  if(p.windLean)tilt+=p.windLean*0.13+Math.sin(t*17)*0.03*Math.abs(p.windLean);
+  if(p.windLean)tilt+=p.windLean*0.24+Math.sin(t*19)*0.045*Math.abs(p.windLean);
   const sq=clamp(p.squash,-0.55,0.55);
   let sx=(1+sq*0.5),sy=(1-sq*0.55)+breathe;
   if(pose==='jump'){const st=clamp(-p.vy/5200,0,0.13);sy+=st;sx-=st*0.55}
@@ -3831,6 +3991,19 @@ function drawRain(t){
   ctx.stroke();ctx.restore();
 }
 function drawWindFx(t){
+  // speed streaks during strong wind (v18: unmistakable)
+  const ws=G.windState;
+  if(ws&&ws.scale>0&&ws.strength>0.72&&G.state==='play'){
+    ctx.save();ctx.strokeStyle='rgba(255,255,255,0.5)';ctx.lineCap='round';
+    for(let i=0;i<26;i++){
+      const sp=900+ws.strength*700;
+      const lx=G.cam.x-ws.dir*((hash1(i*31)*1400+t*sp)%1400-700);
+      const ly=G.cam.y-260+hash1(i*47)*520;
+      ctx.lineWidth=2+hash1(i*7)*2.5;ctx.globalAlpha=0.16+hash1(i*13)*0.3;
+      ctx.beginPath();ctx.moveTo(lx,ly);ctx.lineTo(lx+ws.dir*(70+ws.strength*90),ly);ctx.stroke();
+    }
+    ctx.restore();ctx.globalAlpha=1;
+  }
   // leaves/petals streaking past (world space, drawn inside camera)
   for(const q of G.windParts){
     ctx.save();ctx.translate(q.x,q.y);ctx.rotate(q.rot);
@@ -4011,10 +4184,13 @@ function beginLevel(mode,level,opts){
     if(G.mechanics.length)parts.push('這一關有：'+
       G.mechanics.map(m=>(MECH_ICON[m]||'')+MECH[m].label).join('・')+'。');
     for(const nm of (G.newMechs||[]))parts.push(MECH[nm].intro);
-    if(!(G.newMechs||[]).length&&G.mechanics.includes('wind'))parts.push('💨 風會一陣一陣的：順風快走快走，逆風大陣風站穩等一下再衝。');
+    if(G.mechanics.includes('wind')||G.weather==='wind')parts.push(G.windDir>0
+      ?'💨 這一關整關都是順風，風會推著你們跑，跳起來還會飛更遠，快走快走！'
+      :'💨 這一關整關都是逆風，風會把你們往回吹！跑不動就站著不動站穩，陣風過了再衝，跳的時候小心被吹回來。');
     if(G.combo)parts.push('還有組合機關：'+(MECH_ICON[G.combo[0]]||'')+MECH[G.combo[0]].label+
       '＋'+(MECH_ICON[G.combo[1]]||'')+MECH[G.combo[1]].label+'，小心配合喔！');
     if(G.weather)parts.push(WEATHER[G.weather].intro);
+    if(G.itemBoxes&&G.itemBoxes.length)parts.push('🎁 路上有道具箱，碰到就開，有彈簧鞋、磁鐵、護盾、翅膀、長繩子或星星雨！');
     if(G.dark&&!G.mechanics.includes('dark'))parts.push(MECH.dark.intro);
     text=parts.length?parts.join(' ')
       :'這一關換到「'+G.theme.name+'」啦，路也重新長過了，一起跑到終點吧！';
@@ -4939,6 +5115,11 @@ function sendSnapshot(){
     blocks:G.blocks.map(b=>b.broken?1:0).join(''),
     clouds:G.platforms.filter(q=>q.type==='cloud')
       .map(q=>[q.solidNow?1:0,Math.round(q.alpha*100)/100,Math.round(q.y)]),
+    items:{boxes:(G.itemBoxes||[]).map(b=>b.opened?1:0).join(''),
+      p1:[P1.item||'',Math.round(P1.itemT*10)/10,P1.shield?1:0],
+      p2:[P2.item||'',Math.round(P2.itemT*10)/10,P2.shield?1:0],
+      ropeMul:Math.round((G.ropeMul||1)*100)/100,
+      ropeMulT:Math.round((G.ropeMulT||0)*10)/10},
     p1:pack(P1),p2:pack(P2)});
 }
 function applySnapshot(snap){
@@ -4999,6 +5180,17 @@ function applySnapshot(snap){
   const seesaws=G.platforms.filter(p=>p.type==='seesaw');
   snap.seesaw.forEach((a,i)=>{if(seesaws[i])seesaws[i].angle=a});
   if(snap.bubble){G.bubble.text=snap.bubble;G.bubble.t=0.6}
+  if(snap.items){
+    const ib=snap.items;
+    if(typeof ib.boxes==='string')ib.boxes.split('').forEach((v,i)=>{
+      const b=(G.itemBoxes||[])[i];
+      if(b&&v==='1'&&!b.opened){b.opened=true;b.pop=0.45}});
+    for(const [p,v] of[[P1,ib.p1],[P2,ib.p2]])if(v){
+      const was=p.item;p.item=v[0]||null;p.itemT=v[1]||0;p.shield=!!v[2];
+      if(p.item&&p.item!==was){AudioSys.itemBox();
+        toast(ITEMS[p.item]?ITEMS[p.item].msg:'🎁 道具！')}}
+    G.ropeMul=ib.ropeMul||1;G.ropeMulT=ib.ropeMulT||0;updateItemHUD();
+  }
   updateHUD();
   if(prev){
     if(snap.starsGot>prev.starsGot)AudioSys.star();
