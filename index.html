@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>繩命共同體｜雙人綁繩跑酷</title>
-<!-- tied-parkour v21 gentle wind (both directions toned way down) + glyph segments removed + cooperative AI --><style>
+<!-- tied-parkour v22 OPEN letter-collection door (collect O P E N to open finish) + gentle wind + cooperative AI --><style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#2b2140;
     font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
@@ -589,6 +589,7 @@ function validateSession(o){
     o.checkpointOn=!!o.checkpointOn;o.gate=!!o.gate;
     delete o.hand; // v20: old hand-level saves migrate to normal level
     o.gen=Math.max(0,Math.floor(+o.gen||0));o.keyGot=!!o.keyGot;
+    if(typeof o.openLetters!=='string'||!/^[01]{0,4}$/.test(o.openLetters))o.openLetters='';
     o.falls=Math.max(0,Math.floor(+o.falls||0));
     o.time=Math.max(0,+o.time||0);
     o.seed=(o.seed===undefined?null:o.seed);
@@ -704,10 +705,11 @@ function writeSession(o){
 function myCharNow(){
   return G.mode==='online'?(Net.role==='guest'?G.char2:G.char1):G.char1;
 }
-const GEN_VER=5; // v21 glyph segments removed; older resume saves restart the level
+const GEN_VER=6; // v22 OPEN letter door; older resume saves restart the level
 function snapshotSession(){
   return {v:1,gen:GEN_VER,mode:G.mode,level:G.level,seed:G.levelSeedSalt,
     keyGot:!!(G.key&&G.key.got),
+    openLetters:(G.letters||[]).map(l=>l.got?'1':'0').join(''),
     checkpointOn:!!G.checkpointOn,
     stars:G.stars.map(st=>st.got?'1':'0').join(''),
     falls:G.falls,time:Math.round(G.time*10)/10,
@@ -731,7 +733,7 @@ function advanceSessionAfterClear(){
   if(G.mode!=='online'&&G.mode!=='ai')return;
   const guest=G.mode==='online'&&Net.role==='guest';
   G.nextSeed=guest?null:((Math.random()*1e9)|0);
-  writeSession({v:1,gen:GEN_VER,mode:G.mode,level:G.level+1,seed:G.nextSeed,keyGot:false,
+  writeSession({v:1,gen:GEN_VER,mode:G.mode,level:G.level+1,seed:G.nextSeed,keyGot:false,openLetters:'',
     checkpointOn:false,stars:'',falls:0,time:0,
     char1:G.char1,char2:G.char2,myChar:myCharNow(),gate:false,
     savedAt:Date.now()});
@@ -881,6 +883,10 @@ const AudioSys={
   bubbleIn(){this.tone(520,980,0.22,'sine',0.2);this.noise(0.15,0.05,3000)},
   bubblePop(){this.noise(0.10,0.13,1500);this.tone(this.vary(880,0.06),392,0.16,'sine',0.15)},
   fountainSnd(){this.noise(0.3,0.10,2400)},
+  letterTone(i){const sc=[659,784,988,1319];const f=sc[Math.min(i,3)];
+    this.tone(f,f,0.30,'triangle',0.28);this.tone(f*1.5,f*1.5,0.24,'sine',0.13,0.05)},
+  openFanfare(){[659,784,988,1319,1568].forEach((f,i)=>this.tone(f,f,0.36,'triangle',0.26,i*0.11));
+    this.noise(0.4,0.07,5200)},
   noteTone(i){const sc=[523,587,659,784,880,1047,1175,1319];
     const f=sc[Math.min(i,sc.length-1)];this.tone(f,f,0.34,'triangle',0.27);
     this.tone(f*2,f*2,0.2,'sine',0.10)},
@@ -1012,6 +1018,7 @@ const MECH={
  swing:{label:'盪鞦韆',intro:'🪝 上面有吊環！跳起來抓住它，左右按盪起來，盪到最高點按跳放手，就會飛過大坑。兩個人一人一個吊環喔。'},
  bubble:{label:'泡泡漂浮',intro:'🫧 走進大泡泡裡就會被包住慢慢往上飄，左右控制方向，夥伴在下面用繩子拉著你。按跳可以自己戳破泡泡，碰到尖刺也會破喔。'},
  box:{label:'合力推箱子',intro:'📦 大箱子一個人推不動，要兩個人站在同一邊一起往同方向推才會動。把箱子推到高台邊，踩著它爬上去！箱子掉進坑裡會自己回來。'},
+ open:{label:'收集 OPEN 開門',intro:'🔤 終點有一道 OPEN 字母門！把路上的 O、P、E、N 四個字母都收集起來，集滿門才會開。誰撿都可以，字母在星星指的路上喔。'},
  notes:{label:'音符門',intro:'🎵 終點門要音樂才開！把路上的音符都收集起來，每顆都有聲音，集滿門就開啦。'},
  magnet:{label:'磁鐵天花板',intro:'🧲 上面那段是磁鐵天花板，跳上去就會被吸住倒著走！走出磁鐵範圍就會掉下來，記得看好落點。'},
  gravity:{label:'重力開關',intro:'🔄 踩到開關，重力就會翻過來，兩個人一起倒著走天花板！再踩下一個開關就翻回來。看畫面上面的箭頭就知道現在哪邊是下面。'},
@@ -1034,7 +1041,7 @@ const WEATHER={
 };
 const MECH_ICON={moving:'🛗',bounce:'🔴',vanish:'👻',wind:'💨',conveyor:'➡️',hammer:'🔨',
  spikes:'🌵',seesaw:'⚖️',plates:'🔘',sling:'🛝',balance:'⚖️',ice:'🧊',portal:'🌀',
- key:'🔑',dark:'🌑',mushroom:'🍄',swing:'🪝',bubble:'🫧',box:'📦',notes:'🎵',
+ key:'🔑',open:'🔤',dark:'🌑',mushroom:'🍄',swing:'🪝',bubble:'🫧',box:'📦',notes:'🎵',
  magnet:'🧲',gravity:'🔄',fountain:'⛲',size:'🍄✨',cloud:'☁️',windmill:'🎡',ladder:'🪜'};
 /* unlock level per mechanic (v16: several per level, drawn from this pool) */
 const MECH_UNLOCK={moving:2,mushroom:3,bounce:4,sling:6,swing:6,wind:7,portal:8,
@@ -1064,6 +1071,7 @@ const G={
   shrooms:[],portals:[],slings:[],key:null,special:null,weather:null,dark:false,
   bird:null,meteors:[],weatherT:0,quakeT:0,quakeOn:0,meteorT:0,birdScreechT:0,
   props:[],swings:[],bubbleZone:null,boxes:[],notes:[],notesDoor:false,
+  letters:[],openDoor:false,openDoorAnim:0,letterFly:[],
   magnets:[],gravSwitches:[],gravDir:1,fountains:[],sizeShrooms:[],blocks:[],
   windmills:[],windmillTips:[],
   windState:{phase:'calm',t:2.6,dir:1,strength:0.22,scale:1,seq:0},
@@ -1185,7 +1193,16 @@ function genLevel(level){
      still appear as a segment. */
   if(opts.mech==='ladder')mechs=[opts.mech];
   else if(!G.special&&level>=4){
-    if(rng()<0.20)mechs.push('ladder');
+    if((level===4||rng()<0.20)&&!mechs.includes('ladder'))mechs.push('ladder'); // L4 always: first ladder
+  }
+  /* v22 OPEN letter door: functional letter collection (user asked
+     collect OPEN to open the door). ~28% of normal levels from L6,
+     seeded/synced; replaces key/notes door so doors never stack. */
+  G.openDoor=opts.openDoor!==undefined?!!opts.openDoor&&!G.special:
+    (!G.special&&level>=6&&(level===6||rng()<0.28)); // L6 always: first OPEN door to try
+  if(G.openDoor){
+    mechs=mechs.map(m=>m==='key'?'bounce':m==='notes'?'moving':m);
+    if(combo&&(combo.includes('key')||combo.includes('notes')))combo=null;
   }
   G.combo=combo;
   G.newMechs=newMechs.filter(m=>mechs.includes(m));
@@ -1205,17 +1222,19 @@ function genLevel(level){
     (level===18||(combo&&combo[1]==='dark')||
      ((G.theme.deco==='night'||G.theme.deco==='space')&&level>=8&&rng()<0.35));
   G.mechanics=mechs.slice();
+  if(G.openDoor)G.mechanics.push('open');
   if(G.dark&&level>=18&&!G.mechanics.includes('dark'))G.mechanics.push('dark');
   /* wind: one coherent direction per level; gust cycle state.
      Mechanic wind = full strength in its zones; weather wind = milder
      but everywhere. */
-  G.windDir=rng()<0.66?1:-1;
+  G.windDir=level===7?1:(rng()<0.66?1:-1); // L7 always tailwind so players feel it
   G.windState={phase:'warn',t:0.9,dir:G.windDir,strength:0.34,
     scale:mechs.includes('wind')?1:(G.weather==='wind'?0.8:0),seq:0};
   G.windPrompt={text:'',t:0,kind:''};G.windParts=[];
   G.platforms=[];G.pads=[];G.spikes=[];G.hammers=[];G.winds=[];G.stars=[];
   G.plates=[];G.gate=null;G.shrooms=[];G.portals=[];G.slings=[];G.key=null;G.props=[];
   G.swings=[];G.bubbleZone=null;G.boxes=[];G.notes=[];G.notesDoor=false;
+  G.letters=[];G.openDoorAnim=0;G.letterFly=[];
   G.magnets=[];G.gravSwitches=[];G.gravDir=1;G.fountains=[];G.sizeShrooms=[];
   G.blocks=[];G.windmills=[];G.windmillTips=[];
   G.ladders=[];
@@ -1242,7 +1261,11 @@ function genLevel(level){
     if(level<4||opts.noItems)return;
     const cand=G.platforms.filter(pl=>pl.w>=190&&
       !['start','goal','checkpoint','magnetCeil','gravCeil','cloud','vanish'].includes(pl.type));
-    if(!cand.length)return;
+    if(!cand.length){const any=G.platforms.filter(pl=>pl.w>=170&&
+      !['start','goal'].includes(pl.type)).sort((a,b)=>b.w-a.w)[0];
+      if(any)G.itemBoxes.push({x:any.x+any.w/2,y:any.baseY-66,
+        type:ITEM_KEYS[RI(0,ITEM_KEYS.length-1)],opened:false,ph:rng()*6,pop:0});
+      return}
     const n=Math.max(0,(level>=9?2:1)-G.itemBoxes.length);
     const sorted=cand.slice().sort((a,b)=>a.x-b.x);
     for(let i=0;i<n;i++){
@@ -1627,6 +1650,39 @@ function genLevel(level){
   addStars(goal.x+40,gy-80,3);
   G.levelEndX=goal.x+goal.w;
   G.fallY=Math.max(...G.platforms.map(p=>p.baseY))+475;
+  if(G.openDoor){
+    /* O P E N spread along the route, one per stretch, on solid
+       route platforms (solo-reachable: standing height or one jump),
+       star trail pointing at each. */
+    const cand=G.platforms.filter(pl=>pl.w>=170&&
+      !['start','goal','checkpoint','magnetCeil','gravCeil','cloud',
+        'vanish','moving','seesaw','plates','slide'].includes(pl.type))
+      .sort((a,b)=>a.x-b.x);
+    const used=new Set();let prevX=-1e9;
+    'OPEN'.split('').forEach((ch,i)=>{
+      const frac=[0.10,0.36,0.60,0.84][i];
+      let idx=Math.min(cand.length-1,Math.floor(frac*cand.length));
+      let pl=cand[idx];
+      for(let d=0;d<cand.length;d++){
+        const c1=cand[idx+d],c2=cand[idx-d];
+        if(c1&&!used.has(c1)&&c1.x>prevX+120){pl=c1;break}
+        if(c2&&!used.has(c2)&&c2.x>prevX+120){pl=c2;break}
+      }
+      if(!pl)return;used.add(pl);
+      const lx=clamp(pl.x+pl.w*R(0.34,0.66),prevX+180,pl.x+pl.w-40);
+      const ly=pl.baseY-(i%2?118:64); // P/N one jump up, O/E standing
+      G.letters.push({ch,x:lx,y:ly,got:false,ph:rng()*6,pop:0});
+      addStars(lx-69,ly+22,3); // star trail hint toward the letter
+      prevX=lx;
+      if(i===0)G.props.push({x:pl.x+44,y:pl.baseY,icon:'🔤',
+        label:'收集 O P E N 開門！'});
+    });
+    // checkpoint right before the door so backtracking is safe
+    const before=cand.filter(pl=>pl.x+pl.w<G.goal.zoneL-60)
+      .sort((a,b)=>b.x-a.x)[0];
+    if(before&&!(G.extraCheckpoints||[]).some(ec=>Math.abs(ec.x-before.x)<200))
+      G.extraCheckpoints.push({x:before.x+70,y:before.baseY,plat:before,on:false});
+  }
   placeItemBoxes();
   G.starsTotal=G.stars.length;
   respawn(true);
@@ -1825,6 +1881,17 @@ function aiInput(dt,me,partner){
       .sort((a,b)=>Math.abs(a.x-cx(me))-Math.abs(b.x-cx(me)))[0];
     if(n&&(Math.abs(n.x-cx(me))<560||cx(me)>G.goal.zoneL-700))targetX=n.x;
   }
+  // OPEN letters: collect on route; if partner heads to the door
+  // missing a letter, go fetch the nearest missing one (helping,
+  // within cooperation leash — forward targets still capped below)
+  if(targetX===null&&G.openDoor&&lettersGotCount()<G.letters.length){
+    const nearDoor=cx(partner)>G.goal.zoneL-760||cx(me)>G.goal.zoneL-760;
+    const lt=G.letters.filter(l=>!l.got)
+      .sort((a,b)=>Math.abs(a.x-cx(me))-Math.abs(b.x-cx(me)))[0];
+    if(lt&&(nearDoor||Math.abs(lt.x-cx(me))<640)&&
+       !(coop&&ai.partnerStillT>2.5&&lt.x>cx(partner)+460&&!nearDoor))
+      targetX=lt.x;
+  }
   // size mushrooms: eat big before cracked block, small before tunnel
   if(targetX===null)for(const sh of G.sizeShrooms){
     const want=sh.big?1.55:0.62;
@@ -1959,7 +2026,10 @@ function aiInput(dt,me,partner){
     const danger=me.standing&&['cloud','vanish'].includes(me.standing.type);
     const balanceHelp=me.standing&&me.standing.type==='seesaw'&&me.standing.balance;
     const platesHelp=G.gate&&!G.gate.latched&&cx(me)>G.plates[0].x-520;
-    const mechHelp=platesHelp||
+    const letterHelp=G.openDoor&&(G.letters||[]).some(l=>!l.got&&
+      Math.abs(targetX-l.x)<10&&Math.abs(l.x-cx(me))<320&&
+      Math.abs(l.x-cx(partner))<480);
+    const mechHelp=platesHelp||letterHelp||
       G.boxes.some(b=>Math.abs(targetX-b.x)<260)||
       G.slings.some(sl=>Math.abs(targetX-sl.anchorX)<60||Math.abs(targetX-sl.cupX)<60||Math.abs(targetX-sl.landX)<60);
     if(G.special==='tower'){
@@ -2063,6 +2133,8 @@ function aiInput(dt,me,partner){
       targetX!==null&&(targetX-cx(me))*dir>110;
     const keyAbove=G.key&&!G.key.got&&Math.abs(cx(me)-G.key.x)<120&&
       G.key.y<feet(me)-70;
+    const letterAbove=G.openDoor&&G.letters.some(l=>!l.got&&
+      Math.abs(cx(me)-l.x)<86&&l.y<feet(me)-64&&l.y>feet(me)-230);
     const noteAbove=G.notesDoor&&G.notes.some(n=>!n.got&&
       Math.abs(cx(me)-n.x)<86&&n.y<feet(me)-64&&n.y>feet(me)-230);
     const shroomNear=G.shrooms.some(sh=>Math.abs(cx(me)-sh.x)<62&&
@@ -2071,7 +2143,7 @@ function aiInput(dt,me,partner){
       Math.abs(cx(me)-targetX)<175&&
       G.platforms.some(pl=>feet(me)-pl.baseY>46&&feet(me)-pl.baseY<210);
     if(aheadGap||stepUp||spikeAhead||partnerHigh||partnerBlock||
-       keyAbove||noteAbove||shroomNear||towerJump){
+       keyAbove||noteAbove||letterAbove||shroomNear||towerJump){
       out.jumpPressed=true;ai.jumpHoldT=0.34;ai.hesitate=0.05+Math.random()*0.08;
     }
   }
@@ -2110,6 +2182,8 @@ function setPlayerSize(p,mul){
   p.y=f-p.h;p.sizeT=mul===1?0:26;
 }
 function notesGotCount(){return G.notes.filter(n=>n.got).length}
+function lettersGotCount(){return (G.letters||[]).filter(l=>l.got).length}
+function openDoorUnlocked(){return !G.openDoor||lettersGotCount()>=(G.letters||[]).length}
 function updateNewMechanics(dt){
   // 🎁 item boxes + active item timers
   for(const ib of (G.itemBoxes||[])){
@@ -2135,6 +2209,10 @@ function updateNewMechanics(dt){
     G.ropeMul=G.ropeMulT>3?1.6:1+0.6*Math.max(0,G.ropeMulT)/3;
     if(G.ropeMulT<=0){G.ropeMul=1;G.ropeMulT=0}}
   updateItemHUD();
+  for(let i=G.letterFly.length-1;i>=0;i--){const f=G.letterFly[i];
+    f.t+=dt;f.y-=dt*150;f.x+=dt*60;if(f.t>0.85)G.letterFly.splice(i,1)}
+  if(G.openDoor&&openDoorUnlocked()&&G.openDoorAnim<1)
+    G.openDoorAnim=Math.min(1,G.openDoorAnim+dt*1.1);
   // crates: gravity, land on platforms, respawn if lost in a pit
   for(const b of G.boxes){
     const ox=b.x;
@@ -2580,6 +2658,17 @@ function stepPlayer(p,inp,dt,speedMul){
       if(G.keyHintT<=0){toast('🎵 音符還沒集滿喔（'+notesGotCount()+'/'+G.notes.length+'）');G.keyHintT=4}
     }
   }
+  // OPEN letter door at the goal entrance
+  if(G.openDoor&&!openDoorUnlocked()&&G.goal){
+    const dx0=G.goal.zoneL-6;
+    if(p.x+p.w>dx0&&p.x<dx0+26&&feet(p)>G.goal.y-190&&feet(p)<G.goal.y+30){
+      if(cx(p)<dx0+13)p.x=dx0-p.w;else p.x=dx0+26;
+      p.vx=0;
+      G.keyHintT=(G.keyHintT||0)-dt;
+      if(G.keyHintT<=0){const miss=G.letters.filter(l=>!l.got).map(l=>l.ch).join(' ');
+        toast('🔤 還差 '+miss+'，往回找 ←');G.keyHintT=4}
+    }
+  }
   // locked key door at the goal entrance
   if(G.keyDoor&&G.key&&!G.key.got&&G.goal){
     const dx0=G.goal.zoneL-6;
@@ -2763,6 +2852,24 @@ function checkEvents(dt){
       break;
     }
   }
+  // OPEN letters: either player collects; all four open the door
+  for(const lt of (G.letters||[]))if(!lt.got){
+    for(const p of[P1,P2])if(dist(cx(p),cy(p),lt.x,lt.y)<58){
+      lt.got=true;lt.pop=1;
+      const idx='OPEN'.indexOf(lt.ch);
+      AudioSys.letterTone(idx);sparkle(lt.x,lt.y);
+      G.letterFly.push({ch:lt.ch,x:lt.x,y:lt.y,t:0});
+      const n=lettersGotCount();
+      if(n>=G.letters.length){
+        AudioSys.openFanfare();confetti(G.goal.x,G.goal.y-130);
+        toast('OPEN！門開了🎉');say('OPEN！門開啦，快走！',2.4);
+      }else{
+        toast('🔤 拿到 '+lt.ch+'！OPEN '+n+'/4');
+        say(p===P2?'我拿到 '+lt.ch+' 啦！':'拿到 '+lt.ch+' 啦！',1.8);
+      }
+      updateHUD();saveSession();break;
+    }
+  }
   // bubble zone: walk in to float up
   if(G.bubbleZone)for(const p of[P1,P2]){
     if(!p.bubble&&(p.bubbleCd||0)<=0&&
@@ -2840,7 +2947,7 @@ function checkEvents(dt){
   // goal: EITHER one arriving clears the level (rope pulls partner in
   // for the celebration) — requiring both was too hard to ever clear
   const inGoal=p=>(!G.keyDoor||(G.key&&G.key.got))&&
-    (!G.notesDoor||notesGotCount()>=G.notes.length)&&
+    (!G.notesDoor||notesGotCount()>=G.notes.length)&&openDoorUnlocked()&&
     cx(p)>G.goal.zoneL&&cx(p)<G.goal.zoneR&&Math.abs(feet(p)-G.goal.y)<70;
   const g1=inGoal(P1),g2=inGoal(P2);
   if(g1||g2){levelClear(g1&&g2?0:(g1?1:2));return}
@@ -4015,6 +4122,58 @@ function drawWorld(t){
     ellipse(s.x,s.y+bob,s.hidden?29:25,s.hidden?29:25);
     drawStar(s.x,s.y+bob,s.hidden?18:16,t*1.6+s.ph);
   }
+  // OPEN letters: glowing bubbles, bobbing (functional collectibles)
+  for(const lt of (G.letters||[])){
+    if(lt.got)continue;
+    const bob=Math.sin(t*3+(lt.ph||0))*6;
+    ctx.fillStyle='rgba(255,209,102,0.38)';ellipse(lt.x,lt.y+bob,40,40);
+    ctx.strokeStyle='rgba(255,170,40,0.95)';ctx.lineWidth=3.5;
+    ctx.fillStyle='rgba(255,247,220,0.92)';
+    ctx.beginPath();ctx.arc(lt.x,lt.y+bob,30,0,6.283);ctx.fill();ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,0.9)';ellipse(lt.x-11,lt.y-13+bob,9,6);
+    ctx.fillStyle='#d97706';ctx.font='900 36px sans-serif';ctx.textAlign='center';
+    ctx.textBaseline='middle';ctx.fillText(lt.ch,lt.x,lt.y+2+bob);
+    ctx.textBaseline='alphabetic';
+  }
+  for(const f of (G.letterFly||[])){
+    ctx.globalAlpha=clamp(1-f.t/0.85,0,1);
+    ctx.fillStyle='#d97706';ctx.font='900 '+(40+f.t*26)+'px sans-serif';
+    ctx.textAlign='center';ctx.fillText(f.ch,f.x,f.y);
+    ctx.globalAlpha=1;
+  }
+  // OPEN door: O P E N slots, filled gold / missing dark, slides open
+  if(G.openDoor&&G.goal){
+    const dx0=G.goal.zoneL-6,anim=G.openDoorAnim||0;
+    const doorY=G.goal.y-196+anim*196;
+    if(anim<1){
+      ctx.globalAlpha=1-anim*0.7;
+      ctx.fillStyle='#5b4a7d';rr(dx0-15,doorY,56,196,10);ctx.fill();
+      ctx.strokeStyle='#ffd166';ctx.lineWidth=3;rr(dx0-15,doorY,56,196,10);ctx.stroke();
+      G.letters.forEach((lt,i)=>{
+        const sy=doorY+30+i*44;
+        ctx.fillStyle=lt.got?'#ffd166':'#33224d';
+        ctx.beginPath();ctx.arc(dx0+13,sy,17,0,6.283);ctx.fill();
+        ctx.strokeStyle=lt.got?'#fff3c4':'#8a76b8';ctx.lineWidth=2.5;ctx.stroke();
+        ctx.fillStyle=lt.got?'#7c4a03':'#cbb8ff';
+        ctx.font='900 22px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.fillText(lt.ch,dx0+13,sy+1);ctx.textBaseline='alphabetic';
+      });
+      ctx.globalAlpha=1;
+      if(!openDoorUnlocked()&&
+         [P1,P2].some(p=>Math.abs(cx(p)-dx0)<460)){
+        const miss=G.letters.filter(l=>!l.got).map(l=>l.ch).join(' ');
+        ctx.font='900 17px "PingFang TC","Microsoft JhengHei",sans-serif';
+        const tw3=ctx.measureText('← 還差 '+miss).width+24;
+        ctx.fillStyle='rgba(255,247,232,0.96)';
+        rr(dx0+13-tw3/2,G.goal.y-252,tw3,36,12);ctx.fill();
+        ctx.strokeStyle='#8a5a33';ctx.lineWidth=2.5;
+        rr(dx0+13-tw3/2,G.goal.y-252,tw3,36,12);ctx.stroke();
+        ctx.fillStyle='#5b3a1e';ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.fillText('← 還差 '+miss,dx0+13,G.goal.y-233);
+        ctx.textBaseline='alphabetic';
+      }
+    }
+  }
   // mist at the pit
   const mg=ctx.createLinearGradient(0,G.fallY-60,0,G.fallY+260);
   mg.addColorStop(0,'rgba(255,255,255,0)');mg.addColorStop(1,'rgba(255,255,255,0.55)');
@@ -4308,7 +4467,9 @@ function updateHUD(){
   $('hudStars').textContent='⭐ '+G.starsGot+'/'+G.starsTotal;
   $('hudFalls').textContent='💦 '+G.falls;
   const hk=$('hudKey');
-  if(G.keyDoor){hk.classList.remove('hidden');
+  if(G.openDoor){hk.classList.remove('hidden');
+    hk.textContent='🔤 '+G.letters.map(l=>l.got?l.ch:'＿').join(' ')}
+  else if(G.keyDoor){hk.classList.remove('hidden');
     hk.textContent=G.key&&G.key.got?'🔑 拿到啦':'🔑 還沒拿'}
   else if(G.notesDoor){hk.classList.remove('hidden');
     hk.textContent='🎵 '+notesGotCount()+'/'+G.notes.length}
@@ -4384,10 +4545,13 @@ function beginLevel(mode,level,opts){
       /* v15 terrain differs: resume at this level's start instead of
          the checkpoint, so nobody spawns inside a platform. Room,
          characters, level and falls are kept. */
-      rs=Object.assign({},rs,{checkpointOn:false,stars:'',keyGot:false,gate:false});
+      rs=Object.assign({},rs,{checkpointOn:false,stars:'',keyGot:false,gate:false,openLetters:''});
       G.resuming=true;
     }
     if(rs.keyGot&&G.key){G.key.got=true;G.key.carrier=1}
+    if(typeof rs.openLetters==='string')rs.openLetters.split('')
+      .forEach((v,i)=>{if(G.letters[i])G.letters[i].got=v==='1'});
+    if(G.openDoor&&openDoorUnlocked())G.openDoorAnim=1;
     if(rs.checkpointOn&&G.checkpointFlag){
       G.checkpointOn=true;
       G.checkpoint={x:G.checkpointFlag.x+30,y:G.checkpointFlag.y};
@@ -4427,6 +4591,7 @@ function beginLevel(mode,level,opts){
     if(G.combo)parts.push('還有組合機關：'+(MECH_ICON[G.combo[0]]||'')+MECH[G.combo[0]].label+
       '＋'+(MECH_ICON[G.combo[1]]||'')+MECH[G.combo[1]].label+'，小心配合喔！');
     if(G.weather)parts.push(WEATHER[G.weather].intro);
+    if(G.openDoor)parts.push(MECH.open.intro);
     if(G.itemBoxes&&G.itemBoxes.length)parts.push('🎁 路上有道具箱，碰到就開，有彈簧鞋、磁鐵、護盾、翅膀、長繩子或星星雨！');
     if(G.dark&&!G.mechanics.includes('dark'))parts.push(MECH.dark.intro);
     text=parts.length?parts.join(' ')
@@ -5348,6 +5513,8 @@ function sendSnapshot(){
       G.windState.scale,G.windState.seq]:null,
     boxes:G.boxes.map(b=>[Math.round(b.x),Math.round(b.y)]),
     notes:G.notes.map(n=>n.got?1:0).join(''),
+    letters:(G.letters||[]).map(l=>l.got?1:0).join(''),
+    openAnim:Math.round((G.openDoorAnim||0)*100)/100,
     grav:G.gravDir||1,
     sizes:[P1.sizeMul,P2.sizeMul],bubbles:[P1.bubble?1:0,P2.bubble?1:0],
     blocks:G.blocks.map(b=>b.broken?1:0).join(''),
@@ -5398,6 +5565,18 @@ function applySnapshot(snap){
   if(typeof snap.notes==='string')snap.notes.split('').forEach((v,i)=>{
     if(G.notes[i]){const was=G.notes[i].got;G.notes[i].got=v==='1';
       if(!was&&G.notes[i].got)AudioSys.noteTone(notesGotCount()-1)}});
+  if(typeof snap.letters==='string'){
+    const wasAll=openDoorUnlocked();
+    snap.letters.split('').forEach((v,i)=>{
+      if(G.letters[i]){const was=G.letters[i].got;G.letters[i].got=v==='1';
+        if(!was&&G.letters[i].got){AudioSys.letterTone(i);
+          G.letterFly.push({ch:G.letters[i].ch,x:G.letters[i].x,y:G.letters[i].y,t:0});
+          sparkle(G.letters[i].x,G.letters[i].y)}}});
+    if(!wasAll&&openDoorUnlocked()&&G.openDoor){
+      AudioSys.openFanfare();confetti(G.goal.x,G.goal.y-130);
+      toast('OPEN！門開了🎉')}
+  }
+  if(typeof snap.openAnim==='number')G.openDoorAnim=snap.openAnim;
   if(snap.grav&&(snap.grav!==(G.gravDir||1))){G.gravDir=snap.grav;
     AudioSys.gravFlip();updateHUD()}
   if(snap.sizes){setPlayerSize(P1,snap.sizes[0]);setPlayerSize(P2,snap.sizes[1]);
@@ -5471,6 +5650,7 @@ function applySnapshot(snap){
   if(['play','falling'].includes(snap.state))G.state=snap.state;
   /* mirror the resume save on the guest phone too */
   if(prev&&(snap.starsGot!==prev.starsGot||snap.falls!==prev.falls||
+      snap.letters!==prev.letters||
       !!snap.checkpointOn!==!!prev.checkpointOn))
     saveSession();
 }
@@ -5573,7 +5753,8 @@ $('btnNetStart').onclick=()=>{
     const seed=(rs.seed!==null&&rs.seed!==undefined)?rs.seed:((Math.random()*1e9)|0);
     Net.send({t:'level',level:rs.level,seed,char1:Net.pick1,char2:Net.pick2,
       resume:{gen:rs.gen,checkpointOn:rs.checkpointOn,stars:rs.stars,
-        falls:rs.falls,time:rs.time,gate:rs.gate,keyGot:rs.keyGot}});
+        falls:rs.falls,time:rs.time,gate:rs.gate,keyGot:rs.keyGot,
+        openLetters:rs.openLetters||''}});
     beginLevel('online',rs.level,{seed,char1:Net.pick1,char2:Net.pick2,resume:rs});
     return;
   }
@@ -5647,6 +5828,7 @@ window.__TP={G,Net,Sel,CHARS,CHAR_KEYS,normChar,openSelect,openOnline,startHost,
       strength:+G.windState.strength.toFixed(2),scale:G.windState.scale}:null,
     winds:G.winds.length,swings:G.swings.length,boxes:G.boxes.length,
     notes:G.notes.length,notesGot:notesGotCount(),gravDir:G.gravDir||1,
+    openDoor:!!G.openDoor,letters:(G.letters||[]).map(l=>l.ch+(l.got?'✓':'')).join(''),
     fountains:G.fountains.length,windmills:G.windmills.length,
     blocks:G.blocks.length,sizeShrooms:G.sizeShrooms.length,
     ladders:(G.ladders||[]).length,
