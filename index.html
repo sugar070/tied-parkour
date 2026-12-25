@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>繩命共同體｜雙人綁繩跑酷</title>
-<!-- tied-parkour v28 boat + coaster thrill redesign + one-line auto-fit rescue text --><style>
+<!-- tied-parkour v29 octopus boss weapon fight: bow + spear, 5 hits to win, 3 team hearts --><style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#2b2140;
     font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
@@ -40,6 +40,12 @@
   .tbtn.p2{background:rgba(64,140,255,.45)}
   .tbtn.p2jump{background:rgba(64,140,255,.6)}
   .tbtn.on{background:rgba(255,255,255,.65);color:#33224d;transform:scale(.94)}
+  #btnSwap{position:fixed;z-index:21;left:calc(var(--vvx) + var(--vvw) - 16px - env(safe-area-inset-right));
+    top:calc(var(--vvy) + var(--vvh) - 150px - env(safe-area-inset-bottom));
+    transform:translate(-100%,-100%);border:2px solid rgba(255,255,255,.55);border-radius:999px;
+    background:rgba(90,50,140,.62);color:#fff;font-weight:900;font-size:15px;
+    padding:9px 14px;backdrop-filter:blur(3px);touch-action:none}
+  #btnSwap:active{transform:translate(-100%,-100%) scale(.94)}
   .touch .who{position:absolute;top:-24px;left:50%;transform:translateX(-50%);color:#fff;
     font-size:13px;font-weight:800;text-shadow:0 1px 4px rgba(0,0,0,.6);white-space:nowrap}
   .touchWrap{position:relative;display:flex;gap:12px;align-items:flex-end}
@@ -461,6 +467,7 @@
   <div class="pill" id="hudFalls">💦 0</div>
   <div class="pill hidden" id="hudKey">🔑</div>
   <div class="pill hidden" id="hudItem">🎁</div>
+  <div class="pill hidden" id="hudBoss">🐙</div>
   <div class="spacer"></div>
   <button class="iconBtn" id="btnSound" aria-label="聲音開關">🔊</button>
   <button class="iconBtn" id="btnPause" aria-label="暫停">⏸</button>
@@ -486,6 +493,7 @@
   </div>
 </div>
 
+<button id="btnSwap" class="hidden">🔄 交換武器</button>
 <div id="toast"></div>
 <div id="rescueUI" class="hidden">
   <div id="rescuePrompt">拉他上來！</div>
@@ -796,7 +804,7 @@ function writeSession(o){
 function myCharNow(){
   return G.mode==='online'?(Net.role==='guest'?G.char2:G.char1):G.char1;
 }
-const GEN_VER=8; // v26 post-30 themes/mechanics; older resume saves restart the level
+const GEN_VER=9; // v29 boss weapon fight arena; older resume saves restart the level (boss restarts fresh)
 function snapshotSession(){
   return {v:1,gen:GEN_VER,mode:G.mode,level:G.level,seed:G.levelSeedSalt,
     keyGot:!!(G.key&&G.key.got),
@@ -1001,6 +1009,13 @@ const AudioSys={
   bossWarn(){this.tone(196,196,0.22,'triangle',0.22);this.tone(196,196,0.22,'triangle',0.22,0.28)},
   bossSlam(){this.noise(0.45,0.34,260);this.tone(92,42,0.45,'sine',0.36)},
   bossTrip(){[392,523,659,784].forEach((f,i)=>this.tone(f,f,0.24,'triangle',0.24,i*0.09));this.noise(0.4,0.12,700)},
+  bowShoot(){this.noise(0.22,0.14,2600);this.tone(740,1560,0.2,'sine',0.10)},
+  spearThrow(){this.noise(0.3,0.16,1900);this.tone(420,980,0.28,'triangle',0.12)},
+  spearReturn(){this.tone(980,520,0.22,'sine',0.09);this.noise(0.16,0.07,2200)},
+  bossHurt(){this.tone(880,440,0.2,'square',0.10);this.noise(0.25,0.2,900);
+    this.tone(1319,1319,0.22,'triangle',0.18,0.05)},
+  teamHurt(){this.tone(330,165,0.35,'triangle',0.26);this.noise(0.3,0.22,500)},
+  inkSplat(){this.noise(0.4,0.26,420);this.tone(240,90,0.35,'sine',0.2)},
   badge(){[880,1175,1568,2093].forEach((f,i)=>this.tone(f,f,0.3,'sine',0.24,i*0.09))},
   boxPush(){this.noise(0.18,0.065,280)} ,
   smash(){this.noise(0.35,0.3,500);this.tone(140,60,0.35,'sine',0.3)},
@@ -1158,12 +1173,12 @@ const MECH={
  floe:{label:'浮冰',intro:'🧊 浮冰！站久了會裂，兩個人站同一塊裂更快，快跳到下一塊。掉下去就回檢查點。'},
  coaster:{label:'雲霄飛車',intro:'🎢 雲霄飛車！跳進車裡抓緊：慢慢爬上高坡，然後咻——衝下去，還會翻一圈！看到星星可以跳出去拿，降落傘會接住你，再跳回車裡或到站等夥伴。'},
  chute:{label:'降落傘',intro:'🪂 降落傘！從高處慢慢飄下去，左右移動收集星星，落地很安全。'},
- boss:{label:'大章魚魔王',intro:'🐙 大章魚來了！觸手會先舉起來警告再拍下，快躲開。觸手拍下來後，兩個人同時站上兩個壓力板把牠絆倒，3 次就贏，沒有時間限制。'},
+ boss:{label:'大章魚魔王',intro:'🐙 大章魚來了！一人拿弓🏹、一人拿矛🔱：站穩按住跳瞄準、放開射箭，站穩按跳丟矛。打中章魚 5 次就通關；被觸手或墨汁打到 3 次就要重來。靠近夥伴按交換武器可以換。'},
 };
 const SPECIAL={
  tower:{label:'🏔️ 垂直爬塔',intro:'🏔️ 特殊關：爬塔！這次不往右跑，改往上爬到塔頂。掉下去會被繩子吊住彈彈，慢慢爬就好。'},
  slide:{label:'⛷️ 下坡滑行',intro:'⛷️ 特殊關：下坡滑行！一路往下滑，左右控制、跳起來躲障礙撿星星，滑到底就是終點。'},
- boss:{label:'🐙 大章魚魔王',intro:'🐙 魔王關：大章魚擋住路了！觸手舉起來就是警告，快離開紅圈。觸手拍下來後，兩個人同時站上兩個壓力板把牠絆倒，3 次終點門就會開。沒有計時，救援爬繩時牠也會停下來等。'},
+ boss:{label:'🐙 大章魚魔王',intro:'🐙 魔王關：🏹射箭 🔱丟矛，打中章魚 5 次！被打到 3 次重來。站穩按住跳瞄準、放開射箭；站穩按跳丟矛，跑動時按跳還是跳。觸手舉起來、地上出紅圈就快躲開，越打牠越生氣、拍越快。'},
  bird:{label:'🦅 大鳥追趕',intro:'🦅 特殊關：大鳥來啦！牠會慢慢從後面追，不要停太久就好。救援爬繩的時候牠會停下來等你們，不用慌。'},
 };
 const WEATHER={
@@ -1224,7 +1239,7 @@ const GRAV=1800,JUMP_V=835,RUN=278,ROPE=315;
 const G={
   mode:'ai',state:'home',level:1,theme:THEMES[0],themeIdx:0,mechanics:[],hat1:'none',hat2:'none',daily:null,themeOverride:null,
   platforms:[],pads:[],spikes:[],hammers:[],winds:[],stars:[],plates:[],gate:null,
-  boats:[],carts:[],rocks:[],tracks:[],chutes:[],boss:null,waterY:null,
+  boats:[],carts:[],rocks:[],tracks:[],chutes:[],boss:null,projectiles:[],waterY:null,
   shrooms:[],portals:[],slings:[],key:null,special:null,weather:null,dark:false,
   bird:null,meteors:[],weatherT:0,quakeT:0,quakeOn:0,meteorT:0,birdScreechT:0,
   props:[],swings:[],bubbleZone:null,boxes:[],notes:[],notesDoor:false,
@@ -1244,7 +1259,7 @@ const G={
 };
 function makePlayer(kind,x,y){return{kind,x,y,w:36,h:42,vx:0,vy:0,face:1,grounded:false,standing:null,
   coyote:0,jumpBuf:0,jumpHeld:false,jumpCut:false,squash:0,blink:Math.random()*3,stun:0,hurtCd:0,
-  hangT:0,hangCd:0,rescueT:0,hangSustain:0,heaveT:0,sizeMul:1,sizeT:0,bubble:false,bubbleCd:0,swing:null,swingCd:0,ladder:null,ladderCd:0,climbPh:0,chute:false,item:null,itemT:0,itemMax:1,shield:false,wingsGrace:0,ai:{stuckT:0,lastX:x,waitT:0,jumpHoldT:0,hesitate:0,anchorT:0}}}
+  hangT:0,hangCd:0,rescueT:0,hangSustain:0,heaveT:0,sizeMul:1,sizeT:0,bubble:false,bubbleCd:0,swing:null,swingCd:0,ladder:null,ladderCd:0,climbPh:0,chute:false,item:null,itemT:0,itemMax:1,shield:false,wingsGrace:0,weapon:null,weaponCd:0,aiming:false,aimAngle:-0.42,aimErr:0,spearOut:false,thrustT:0,bossInvuln:0,ai:{stuckT:0,lastX:x,waitT:0,jumpHoldT:0,hesitate:0,anchorT:0}}}
 let P1=makePlayer('candy',90,258),P2=makePlayer('cookie',160,258);
 const cx=p=>p.x+p.w/2, cy=p=>p.y+p.h/2, feet=p=>p.y+p.h;
 
@@ -1381,6 +1396,7 @@ function genLevel(level){
   G.dark=opts.dark!==undefined?!!opts.dark:
     (level===18||(combo&&combo[1]==='dark')||
      ((G.theme.deco==='night'||G.theme.deco==='space')&&level>=8&&rng()<0.35));
+  if(G.special==='boss'){G.weather=null;G.dark=false} // clean arena fight
   G.mechanics=mechs.slice();
   if(G.openDoor)G.mechanics.push('open');
   if(G.dark&&level>=18&&!G.mechanics.includes('dark'))G.mechanics.push('dark');
@@ -1398,9 +1414,10 @@ function genLevel(level){
   G.magnets=[];G.gravSwitches=[];G.gravDir=1;G.fountains=[];G.sizeShrooms=[];
   G.blocks=[];G.windmills=[];G.windmillTips=[];
   G.ladders=[];
-  G.boats=[];G.carts=[];G.rocks=[];G.tracks=[];G.chutes=[];G.boss=null;G.waterY=null;G.waterZone=null;
+  G.boats=[];G.carts=[];G.rocks=[];G.tracks=[];G.chutes=[];G.boss=null;G.projectiles=[];G.waterY=null;G.waterZone=null;
   for(const p of[P1,P2]){p.bubble=false;p.swing=null;p.sizeMul=1;p.sizeT=0;p.h=42;p.w=36;
-    p.item=null;p.itemT=0;p.shield=false;p.wingsGrace=0;p.chute=false}
+    p.item=null;p.itemT=0;p.shield=false;p.wingsGrace=0;p.chute=false;
+    p.weapon=null;p.weaponCd=0;p.aiming=false;p.spearOut=false;p.thrustT=0;p.bossInvuln=0}
   G.ropeMul=1;G.ropeMulT=0;G.itemBoxes=[];
   G.keyDoor=mechs.includes('key');G.notesDoor=mechs.includes('notes');
   G.bird=G.special==='bird'?{x:-460,y:220,flap:0}:null;
@@ -1439,16 +1456,22 @@ function genLevel(level){
   };
 
   if(G.special==='boss'){
+    /* v29 weapon fight: one bow, one spear; 5 hits win, 3 team
+       hearts, lose all 3 = restart the fight. Two raised platforms
+       for positioning (slam-safe, ink can still reach). */
     const arena=addPlat(-60,320,1420,'start');G.startPlat=arena;
+    addPlat(170,238,210,'normal');addPlat(460,238,210,'normal');
     G.checkpoint={x:110,y:320};G.startSign={x:14,y:320};
     G.checkpointFlag={x:110,y:320,plat:arena};
-    G.plates=[{x:250,y:320,pressed:false,by:null,bossPad:true},
-              {x:560,y:320,pressed:false,by:null,bossPad:true}];
-    G.boss={x:930,y:320,trips:0,state:'idle',t:2.2,targetX:400,cool:0,flash:0,defeated:false};
+    G.plates=[];
+    G.boss={x:930,y:320,hp:5,maxHp:5,teamHp:3,state:'idle',t:2.4,
+      targetX:400,target2X:null,attack:'slam',cool:0,flash:0,knock:0,
+      swapCd:0,hitCd:0,defeated:false};
+    P1.weapon='bow';P2.weapon='spear';
     const goal=addPlat(1120,320,360,'goal');
     G.goal={x:1300,y:320,plat:goal,zoneL:1210,zoneR:1430};
-    addStars(300,220,3);addStars(610,220,3);addStars(1160,235,3);
-    G.props.push({x:210,y:320,icon:'🐙',label:'兩人同時站壓力板絆倒牠！'});
+    addStars(215,190,3);addStars(505,190,3);addStars(1160,235,3);
+    G.props.push({x:415,y:320,icon:'🏹🔱',label:'打中5次！'});
     G.levelEndX=1480;G.fallY=795;
     placeItemBoxes();G.starsTotal=G.stars.length;respawn(true);return;
   }
@@ -2017,6 +2040,9 @@ document.querySelectorAll('.tbtn').forEach(btn=>{
   btn.addEventListener('pointerleave',off);
   btn.addEventListener('contextmenu',e=>e.preventDefault());
 });
+$('btnSwap').addEventListener('pointerdown',e=>{e.preventDefault();
+  AudioSys.unlock();touchIn.swap=true;
+  setTimeout(()=>{touchIn.swap=false},180)});
 document.addEventListener('touchmove',e=>{
   if(e.target.closest&&e.target.closest('.panel'))return; // menus swipe-scroll
   e.preventDefault();
@@ -2026,13 +2052,13 @@ document.addEventListener('gesturestart',e=>e.preventDefault());
 function humanInput(who){
   if(who==='online')return{left:!!(keys.KeyA||keys.ArrowLeft||touchIn.p1left),
     right:!!(keys.KeyD||keys.ArrowRight||touchIn.p1right),
-    down:!!(keys.KeyS||keys.ArrowDown),
+    down:!!(keys.KeyS||keys.ArrowDown),swap:!!(keys.KeyF||touchIn.swap),
     jumpHeld:!!(keys.KeyW||keys.ArrowUp||touchIn.p1jump),jumpPressed:jumpQueued.p1};
   if(who==='p1')return{left:!!(keys.KeyA||touchIn.p1left),right:!!(keys.KeyD||touchIn.p1right),
-    down:!!keys.KeyS,
+    down:!!keys.KeyS,swap:!!(keys.KeyF||touchIn.swap),
     jumpHeld:!!(keys.KeyW||touchIn.p1jump),jumpPressed:jumpQueued.p1};
   return{left:!!(keys.ArrowLeft||touchIn.p2left),right:!!(keys.ArrowRight||touchIn.p2right),
-    down:!!keys.ArrowDown,
+    down:!!keys.ArrowDown,swap:!!keys.Period,
     jumpHeld:!!(keys.ArrowUp||touchIn.p2jump),jumpPressed:jumpQueued.p2};
 }
 
@@ -2114,26 +2140,48 @@ function aiInput(dt,me,partner){
     const tx=st?st.x:cx(me)+180;
     return{left:cx(me)>tx+18,right:cx(me)<tx-18,jumpHeld:false,jumpPressed:false};
   }
-  /* v26 AI: octopus boss — dodge telegraph, stand own pad, step off
-     after a trip so the pads re-arm, then do it again */
+  /* v29 AI: octopus weapon fight — dodge telegraphs by running,
+     then stand still and use her weapon (bow aim / spear throw)
+     with a human-ish pace so she never steals all 5 hits. */
   if(G.boss&&G.special==='boss'){
     const b=G.boss;
+    ai.weaponWait=Math.max(0,(ai.weaponWait||0)-dt);
     if(b.defeated){
       const tx=(G.goal.zoneL+G.goal.zoneR)/2;
       return{left:cx(me)>tx+16,right:cx(me)<tx-16,jumpHeld:false,jumpPressed:false};
     }
-    if((b.state==='warn'||b.state==='slam')&&Math.abs(cx(me)-b.targetX)<125&&me.grounded){
-      const away=cx(me)>=b.targetX?1:-1;
-      return{left:away<0,right:away>0,jumpHeld:false,
-        jumpPressed:b.state==='warn'&&b.t<0.35};
+    if(b.state==='restart')
+      return{left:false,right:false,jumpHeld:false,jumpPressed:false};
+    const targets=[b.targetX,b.target2X].filter(v=>v!=null);
+    if((b.state==='warn'||b.state==='slam')&&me.grounded){
+      const danger=targets.find(tx=>Math.abs(cx(me)-tx)<130);
+      if(danger!=null){ai.aimT=0;
+        const away=cx(me)>=danger?1:-1;
+        return{left:away<0,right:away>0,jumpHeld:false,jumpPressed:false};
+      }
     }
-    const d0=Math.abs(cx(partner)-G.plates[0].x),d1=Math.abs(cx(partner)-G.plates[1].x);
-    const partnerOn=partner.grounded?(d0<46?0:d1<46?1:-1):-1;
-    const mine=partnerOn>=0?G.plates[1-partnerOn]:(me===P1?G.plates[0]:G.plates[1]);
-    let tx=mine.x;
-    if(b.state==='tripped'||b.cool>0.4||b.state==='idle')tx=mine.x+105; // wait ready / re-arm
-    const dx=tx-cx(me);
-    return{left:dx<-14,right:dx>14,jumpHeld:false,jumpPressed:false};
+    if(me.weapon==='bow'){
+      const tx=clamp(cx(partner)<340?cx(partner)+240:cx(partner)-85,240,620); // stand behind partner, never push through
+      if(Math.abs(cx(me)-tx)>30&&!me.aiming){ai.aimT=0;
+        return{left:cx(me)>tx,right:cx(me)<tx,jumpHeld:false,jumpPressed:false}}
+      if(me.weaponCd>0||ai.weaponWait>0)
+        return{left:false,right:false,jumpHeld:false,jumpPressed:false};
+      if(!me.aiming){me.aimErr=(Math.random()*2-1)*0.055;ai.aimT=0}
+      ai.aimT=(ai.aimT||0)+dt;
+      if(ai.aimT>0.8){ai.aimT=0;ai.weaponWait=2.3+Math.random()*1.1;
+        return{left:false,right:false,jumpHeld:false,jumpPressed:false}} // release = shoot
+      return{left:false,right:false,jumpHeld:true,jumpPressed:false};
+    }
+    // spear: behind the partner (personal space blocks passing through)
+    const tx=clamp(cx(partner)<340?cx(partner)+250:cx(partner)-85,240,620);
+    if(Math.abs(cx(me)-tx)>34)
+      return{left:cx(me)>tx,right:cx(me)<tx,jumpHeld:false,jumpPressed:false};
+    if(me.weaponCd<=0&&!me.spearOut&&ai.weaponWait<=0&&me.grounded){
+      me.aimErr=(Math.random()*2-1)*0.05;
+      ai.weaponWait=2.5+Math.random()*1.2;
+      return{left:false,right:false,jumpHeld:false,jumpPressed:true};
+    }
+    return{left:false,right:false,jumpHeld:false,jumpPressed:false};
   }
   /* v26 AI: boat — board, lean right to speed, left near rocks/edge */
   for(const boat of (G.boats||[])){
@@ -2612,27 +2660,8 @@ function updateNewMechanics(dt){
         life:0.85,t:0,r:3+Math.random()*4,col:'rgba(140,220,255,0.85)',grav:760});
     if(riding&&f.sndT<=0){AudioSys.fountainSnd();f.sndT=0.34}
   }
-  // 🐙 octopus boss: telegraph -> slam -> recover; trips via pads
-  if(G.boss&&!G.boss.defeated&&G.state==='play'){
-    const b=G.boss;b.t-=dt;b.cool=Math.max(0,(b.cool||0)-dt);b.flash=Math.max(0,(b.flash||0)-dt);
-    if(b.state==='idle'&&b.t<=0){
-      b.state='warn';b.t=1.05;
-      const near=Math.random()<0.5?P1:P2;
-      b.targetX=clamp(cx(near)+(Math.random()*2-1)*90,120,1080);
-      AudioSys.bossWarn();toast('🐙 觸手舉起來啦，快離開紅圈！');
-    }else if(b.state==='warn'&&b.t<=0){
-      b.state='slam';b.t=0.55;AudioSys.bossSlam();G.shake=Math.max(G.shake,8);
-      puff(b.targetX,b.y,18);
-      for(const q of[P1,P2])if(Math.abs(cx(q)-b.targetX)<78&&Math.abs(feet(q)-b.y)<70){
-        if(q.shield){q.shield=false;if(q.item==='shield')q.item=null;AudioSys.shieldPop();toast('🛡️ 護盾擋住觸手啦！')}
-        q.vx=(cx(q)>=b.targetX?1:-1)*430;q.vy=-460;q.grounded=false;q.standing=null;
-        q.stun=0.35;q.hurtCd=0.9;say(q===P2?'哎喲，被拍飛了！':'',1.4);
-      }
-    }else if(b.state==='slam'&&b.t<=0){b.state='recover';b.t=2.0;
-      toast('🐙 觸手拍下來啦！快兩個人站上壓力板絆倒牠！')}
-    else if(b.state==='recover'&&b.t<=0){b.state='idle';b.t=2.2-Math.min(0.6,b.trips*0.2)}
-    else if(b.state==='tripped'&&b.t<=0){b.state='idle';b.t=2.0}
-  }
+  // 🐙 v29 octopus weapon fight (paused during rescue: update returns early)
+  if(G.boss)updateBoss(dt);
   for(const sw of G.gravSwitches)sw.cd=Math.max(0,sw.cd-dt);
   for(const sh of G.sizeShrooms)sh.squash=Math.max(0,(sh.squash||0)-dt*4);
 }
@@ -2846,6 +2875,224 @@ function slingShot(sl,p){
   return{vx:(targetX-cx(p))/T,
     vy:((sl.landY-feet(p))-0.5*GRAV*T*T)/T,targetX,T,c,aim};
 }
+
+/* ================= v29 octopus weapon fight =================
+   One bow 🏹, one spear 🔱. Stand still + hold jump = aim (bow),
+   release = shoot; stand still + press jump = throw spear (thrust
+   when close). Running + jump still jumps, so dodging works.
+   5 hits win; 3 team hearts; lose all 3 = restart the fight. */
+function bossCenter(){const b=G.boss;return{x:b.x+(b.knock||0),y:b.y-118}}
+function ballisticAngle(x0,y0,x1,y1,v,g){
+  const dx=Math.max(40,x1-x0),dyUp=y0-y1;
+  const disc=v*v*v*v-g*(g*dx*dx+2*dyUp*v*v);
+  if(disc<0)return -0.72;
+  return -Math.atan((v*v-Math.sqrt(disc))/(g*dx)); // low arc
+}
+function bossHitBoss(byP){
+  const b=G.boss;if(!b||b.defeated||b.state==='restart')return;
+  b.hp=Math.max(0,b.hp-1);b.flash=0.55;b.knock=26;
+  AudioSys.bossHurt();G.shake=Math.max(G.shake,6);
+  const c=bossCenter();confetti(c.x,c.y);sparkle(c.x,c.y);
+  if(b.hp<=0){
+    b.defeated=true;b.state='defeated';b.t=0;
+    AudioSys.bossTrip();confetti(b.x,b.y-220);confetti(b.x-140,b.y-160);
+    toast('🐙 打倒大章魚啦！終點門開了，快跑過去！');
+    say('贏啦！我們好厲害！',2.6);
+  }else{
+    toast('🎯 打中啦！章魚剩 '+'❤️'.repeat(b.hp)+'（'+(5-b.hp)+'/5）');
+    say(byP===P2?'打中了！再來！':'打中啦！牠生氣了小心！',1.8);
+    if(b.state==='idle')b.t=Math.min(b.t,1.1); // angrier: attacks sooner
+  }
+  updateHUD();saveSession();
+}
+function bossHitTeam(q,srcX){
+  const b=G.boss;if(!b||b.defeated||b.state==='restart')return;
+  const dir=cx(q)>=srcX?1:-1;
+  if(q.shield){q.shield=false;if(q.item==='shield')q.item=null;
+    AudioSys.shieldPop();toast('🛡️ 護盾擋住啦！');
+    q.vx=dir*380;q.vy=-400;q.grounded=false;q.standing=null;q.stun=0.3;
+    q.bossInvuln=1.2;updateItemHUD(true);return}
+  if((q.bossInvuln||0)>0||(b.hitCd||0)>0)return;
+  b.teamHp=Math.max(0,b.teamHp-1);b.hitCd=1.25;
+  q.bossInvuln=1.7;q.vx=dir*450;q.vy=-470;q.grounded=false;q.standing=null;
+  q.stun=0.35;q.aiming=false;
+  AudioSys.teamHurt();G.shake=Math.max(G.shake,8);puff(cx(q),cy(q),14);
+  if(b.teamHp<=0){
+    b.state='restart';b.t=1.8;G.falls++;
+    toast('💔 被打倒了，再來一次！');
+    say('嗚……再來一次，我們可以的！',2.4);
+  }else{
+    toast('💔 被打到了！我們剩 '+'❤️'.repeat(b.teamHp)+'（被打 '+(3-b.teamHp)+'/3）');
+    say(q===P2?'哎喲！小心觸手！':'被打到了，快躲！',1.8);
+  }
+  updateHUD();
+}
+function restartBossFight(){
+  const b=G.boss;if(!b)return;
+  b.hp=b.maxHp;b.teamHp=3;b.state='idle';b.t=2.4;b.target2X=null;
+  b.flash=0;b.knock=0;b.hitCd=0;b.defeated=false;
+  G.projectiles=[];
+  P1.weapon='bow';P2.weapon='spear';
+  for(const p of[P1,P2]){p.weaponCd=0;p.aiming=false;p.spearOut=false;
+    p.thrustT=0;p.bossInvuln=1.2}
+  respawn(true);updateHUD();
+  toast('🐙 再來一次！🏹射箭 🔱丟矛，打中 5 次！');
+}
+function fireArrow(p){
+  const b=G.boss,c=bossCenter();
+  const ang=(p.aimAngle||-0.42)+(p.aimErr||0);p.aimErr=0;
+  const v=990;
+  G.projectiles.push({kind:'arrow',owner:p===P1?1:2,
+    x:cx(p)+26,y:cy(p)-14,vx:Math.cos(ang)*v,vy:Math.sin(ang)*v,
+    grav:950,state:'fly',t:0});
+  p.weaponCd=0.95;p.squash=-0.25;p.face=1;
+  AudioSys.bowShoot();
+}
+function throwSpear(p){
+  const b=G.boss,c=bossCenter();
+  if(b.x-cx(p)<255){ // close: thrust!
+    p.thrustT=0.3;p.weaponCd=0.85;p.face=1;p.squash=-0.3;
+    AudioSys.spearThrow();
+    if(cx(p)>b.x-275)bossHitBoss(p);
+    return;
+  }
+  const v=940,g=1150;
+  const ang=ballisticAngle(cx(p),cy(p)-14,c.x,c.y,v,g)+(p.aimErr||0);
+  p.aimErr=0;
+  G.projectiles.push({kind:'spear',owner:p===P1?1:2,
+    x:cx(p)+24,y:cy(p)-14,vx:Math.cos(ang)*v,vy:Math.sin(ang)*v,
+    grav:g,state:'fly',t:0});
+  p.spearOut=true;p.face=1;p.squash=-0.3;
+  AudioSys.spearThrow();
+}
+/* returns true when the weapon eats this step (no jump/move) */
+function bossWeaponStep(p,inp,dt){
+  const b=G.boss;
+  if(!b||b.defeated||!p.weapon||G.state!=='play')return false;
+  p.weaponCd=Math.max(0,(p.weaponCd||0)-dt);
+  p.bossInvuln=Math.max(0,(p.bossInvuln||0)-dt);
+  p.thrustT=Math.max(0,(p.thrustT||0)-dt);
+  if(b.state==='restart')return false;
+  const still=p.grounded&&Math.abs(p.vx)<70&&p.stun<=0;
+  if(p.weapon==='bow'){
+    if(p.aiming){
+      p.face=1;p.vx=0;
+      if(inp.left)p.aimAngle=clamp(p.aimAngle-dt*0.85,-1.05,0.08);
+      if(inp.right)p.aimAngle=clamp(p.aimAngle+dt*0.85,-1.05,0.08);
+      if(!inp.jumpHeld){p.aiming=false;fireArrow(p)}
+      p.jumpBuf=0;return true;
+    }
+    if(still&&inp.jumpHeld&&!inp.left&&!inp.right){
+      if(p.weaponCd>0){p.jumpBuf=0;return true} // reloading: no jump
+      const c=bossCenter();
+      p.aimAngle=ballisticAngle(cx(p),cy(p)-14,c.x,c.y,990,950);
+      p.aiming=true;p.face=1;p.vx=0;p.jumpBuf=0;
+      return true;
+    }
+    return false;
+  }
+  // spear
+  if(still&&inp.jumpPressed&&!inp.left&&!inp.right){
+    if(p.weaponCd<=0&&!p.spearOut)throwSpear(p);
+    p.jumpBuf=0;return true;
+  }
+  return false;
+}
+function updateBoss(dt){
+  const b=G.boss;if(!b)return;
+  b.flash=Math.max(0,(b.flash||0)-dt);
+  b.knock=lerp(b.knock||0,0,1-Math.pow(0.001,dt));
+  b.hitCd=Math.max(0,(b.hitCd||0)-dt);
+  b.swapCd=Math.max(0,(b.swapCd||0)-dt);
+  // swap weapons when close (button / F / . / guest sw flag)
+  const swapReq=(G.lastIn1&&G.lastIn1.swap)||(G.lastIn2&&G.lastIn2.swap);
+  if(swapReq&&b.swapCd<=0&&!b.defeated&&b.state!=='restart'){
+    if(dist(cx(P1),cy(P1),cx(P2),cy(P2))<125&&!P1.aiming&&!P2.aiming&&
+       !P1.spearOut&&!P2.spearOut){
+      const w=P1.weapon;P1.weapon=P2.weapon;P2.weapon=w;
+      b.swapCd=1.0;AudioSys.click();
+      toast('🔄 交換武器！'+(P1.weapon==='bow'?'🏹你拿弓、🔱夥伴拿矛':'🔱你拿矛、🏹夥伴拿弓'));
+      updateHUD();
+    }else if(b.swapCd<=0){b.swapCd=1.2;toast('🔄 靠近夥伴才能交換武器喔')}
+  }
+  // soft wall: can't walk through the octopus until defeated
+  if(!b.defeated)for(const q of[P1,P2])
+    if(cx(q)>b.x-92&&feet(q)>b.y-190){q.x=b.x-92-q.w/2;if(q.vx>0)q.vx=0}
+  // projectiles
+  const c=bossCenter();
+  for(let i=G.projectiles.length-1;i>=0;i--){
+    const pr=G.projectiles[i];pr.t+=dt;
+    if(pr.state==='return'){
+      const owner=pr.owner===1?P1:P2;
+      const dx=cx(owner)-pr.x,dy=cy(owner)-14-pr.y,d=Math.hypot(dx,dy)||1;
+      pr.vx=dx/d*760;pr.vy=dy/d*760;
+      pr.x+=pr.vx*dt;pr.y+=pr.vy*dt;
+      if(d<44){owner.spearOut=false;owner.weaponCd=Math.max(owner.weaponCd,0.25);
+        AudioSys.spearReturn();G.projectiles.splice(i,1)}
+      continue;
+    }
+    pr.vy+=pr.grav*dt;pr.x+=pr.vx*dt;pr.y+=pr.vy*dt;
+    if(pr.kind==='ink'){
+      if(pr.y>=pr.landY){ // splash!
+        AudioSys.inkSplat();puff(pr.landX,b.y,20);G.shake=Math.max(G.shake,5);
+        for(const q of[P1,P2])
+          if(Math.abs(cx(q)-pr.landX)<88&&feet(q)>b.y-150)bossHitTeam(q,pr.landX);
+        G.projectiles.splice(i,1);
+      }
+      continue;
+    }
+    // arrow / spear vs octopus body (ellipse)
+    const ex=(pr.x-c.x)/112,ey=(pr.y-c.y)/104;
+    if(!b.defeated&&b.state!=='restart'&&ex*ex+ey*ey<1){
+      bossHitBoss(pr.owner===1?P1:P2);
+      if(pr.kind==='spear'){pr.state='return';pr.t=0}
+      else G.projectiles.splice(i,1);
+      continue;
+    }
+    if(pr.y>=b.y-4||pr.t>2.2||pr.x>b.x+340){
+      if(pr.kind==='spear'){pr.state='return';pr.t=0;puff(pr.x,Math.min(pr.y,b.y),6)}
+      else{puff(pr.x,Math.min(pr.y,b.y),5);G.projectiles.splice(i,1)}
+    }
+  }
+  if(b.defeated||G.state!=='play')return;
+  b.t-=dt;
+  const anger=5-b.hp; // 0..4
+  if(b.state==='restart'){
+    if(b.t<=0)restartBossFight();
+  }else if(b.state==='idle'&&b.t<=0){
+    b.state='warn';b.t=1.02-anger*0.045;
+    b.attack=(b.hp<=4&&Math.random()<0.34)?'ink':'slam';
+    const near=Math.random()<0.5?P1:P2,other=near===P1?P2:P1;
+    b.targetX=clamp(cx(near)+(Math.random()*2-1)*70,90,1090);
+    const dbl=b.attack==='slam'&&(b.hp<=2||(b.hp===3&&Math.random()<0.55));
+    b.target2X=dbl?clamp(cx(other)+(Math.random()*2-1)*70,90,1090):null;
+    AudioSys.bossWarn();
+    toast(b.attack==='ink'?'🦑 墨汁要噴啦，快離開紫圈！'
+      :(b.target2X!=null?'🐙 兩隻觸手！快離開紅圈！':'🐙 觸手舉起來啦，快離開紅圈！'));
+  }else if(b.state==='warn'&&b.t<=0){
+    if(b.attack==='ink'){
+      b.state='recover';b.t=1.5;
+      const T=0.85;
+      G.projectiles.push({kind:'ink',owner:0,x:b.x-60,y:b.y-150,
+        vx:(b.targetX-(b.x-60))/T,
+        vy:((b.y)-(b.y-150)-0.5*1150*T*T)/T,
+        grav:1150,state:'fly',t:0,landX:b.targetX,landY:b.y});
+      AudioSys.inkSplat();
+    }else{
+      b.state='slam';b.t=0.5;AudioSys.bossSlam();G.shake=Math.max(G.shake,8);
+      for(const tx of[b.targetX,b.target2X].filter(v=>v!=null)){
+        puff(tx,b.y,18);
+        for(const q of[P1,P2])
+          if(Math.abs(cx(q)-tx)<80&&feet(q)>b.y-78)bossHitTeam(q,tx);
+      }
+    }
+  }else if(b.state==='slam'&&b.t<=0){
+    b.state='recover';b.t=1.35-anger*0.12;
+  }else if(b.state==='recover'&&b.t<=0){
+    b.state='idle';b.t=Math.max(1.15,2.25-anger*0.26);b.target2X=null;
+  }
+}
+
 function stepPlayer(p,inp,dt,speedMul){
   const prevFeet=feet(p),prevY=p.y,prevCx=cx(p);
   if(p.sizeT>0){p.sizeT-=dt;if(p.sizeT<=0)setPlayerSize(p,1)}
@@ -2932,6 +3179,7 @@ function stepPlayer(p,inp,dt,speedMul){
     if(p.ladder)return;
   }
   p.stun-=dt;p.hurtCd-=dt;p.blink-=dt;if(p.blink<-0.12)p.blink=2+Math.random()*2.6;
+  if(G.boss&&bossWeaponStep(p,inp,dt))return; // v29 weapon eats the step
   p.squash=lerp(p.squash,0,1-Math.pow(0.0001,dt));
   const speed=RUN*(speedMul||1);
   let dir=0;
@@ -3546,32 +3794,6 @@ function checkEvents(dt){
       if(G.plateHintT<=0){toast('要兩個人同時各站一個圓圈喔');G.plateHintT=4}
     }
   }
-  // 🐙 boss pressure pads: both at once trips the octopus
-  if(G.boss&&!G.boss.defeated){
-    let pressedCount=0;
-    for(const plate of G.plates){
-      const was=plate.pressed;
-      plate.pressed=[P1,P2].some(q=>q.grounded&&Math.abs(cx(q)-plate.x)<44&&Math.abs(feet(q)-plate.y)<28);
-      if(plate.pressed)pressedCount++;
-      if(plate.pressed&&!was)AudioSys.plate();
-    }
-    if(pressedCount<2)G.boss.padArm=true;
-    if(pressedCount===2&&G.boss.padArm!==false&&G.boss.cool<=0&&
-       (G.boss.state==='recover'||G.boss.state==='slam')){
-      G.boss.padArm=false;
-      const b=G.boss;b.trips++;b.state='tripped';b.t=2.4;b.cool=3.2;b.flash=0.6;
-      AudioSys.bossTrip();G.shake=Math.max(G.shake,7);confetti(b.x,b.y-220);
-      if(b.trips>=3){b.defeated=true;
-        toast('🐙 大章魚被絆倒啦！終點門開了，快跑過去！');
-        say('贏啦！快去終點！',2.4);}
-      else{toast('🐙 絆倒牠啦！（'+b.trips+'/3）再站一次壓力板！');
-        say('絆倒啦！再來！',2);}
-      saveSession();
-    }else if(pressedCount===1){
-      G.plateHintT-=dt;
-      if(G.plateHintT<=0){toast('🐙 要兩個人同時各站一個壓力板喔');G.plateHintT=4}
-    }
-  }
   // 🛶 falling in the boat water = back to checkpoint together
   if(G.waterZone&&G.state==='play'){
     const z=G.waterZone;
@@ -3983,9 +4205,15 @@ function syncRescueUI(){
   for(const id of['p1jumpL','p1jumpR','p2jump']){
     const b=$(id);let label='⬆';
     if(r&&G.state==='play')label=btnRole[id]===r.dangler?'爬！':'拉住！';
+    else if(G.boss&&!G.boss.defeated&&G.state==='play'){
+      const wp=btnRole[id]===1?P1:P2;
+      if(wp.weapon)label=wp.weapon==='bow'?'🏹':'🔱';
+    }
     if(b.textContent!==label)b.textContent=label;
     b.classList.toggle('rescueAct',label!=='⬆');
   }
+  $('btnSwap').classList.toggle('hidden',
+    !(G.boss&&!G.boss.defeated&&G.state==='play'));
   if(!r||G.state!=='play'){ui.classList.add('hidden');fb.style.opacity=0;return}
   ui.classList.remove('hidden');
   const good=$('rescueGood'),perf=$('rescuePerfect'),needle=$('rescueNeedle');
@@ -4749,25 +4977,33 @@ function drawWorld(t){
     }
   }
   if(G.boss){const b=G.boss;
+    const targets=[b.targetX,b.target2X].filter(v=>v!=null);
     if(b.state==='warn'||b.state==='slam'){
-      ctx.strokeStyle=b.state==='warn'?'rgba(255,70,70,0.95)':'rgba(255,150,60,0.95)';
-      ctx.lineWidth=5;ctx.setLineDash([10,8]);ctx.lineDashOffset=-t*30;
-      ctx.beginPath();ctx.ellipse(b.targetX,b.y-4,82,17,0,0,6.283);ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.font='900 17px sans-serif';ctx.textAlign='center';ctx.fillStyle='#ffdddd';
-      ctx.lineWidth=4;ctx.strokeStyle='rgba(90,20,40,0.85)';
-      const wl=b.state==='warn'?'⚠️ 快離開紅圈！':'💥 拍！';
-      ctx.strokeText(wl,b.targetX,b.y-42);ctx.fillText(wl,b.targetX,b.y-42);
-      // slamming / raised tentacle
-      const lift=b.state==='warn'?190+Math.sin(t*18)*8:18;
-      ctx.strokeStyle='#c86bd8';ctx.lineWidth=34;ctx.lineCap='round';
-      ctx.beginPath();ctx.moveTo(b.x-70,b.y-70);
-      ctx.quadraticCurveTo((b.x+b.targetX)/2,b.y-lift-90,b.targetX,b.y-lift+34);
-      ctx.stroke();
-      ctx.fillStyle='#e8a8f2';ellipse(b.targetX,b.y-lift+40,30,22);
+      const ink=b.attack==='ink';
+      for(const tx of targets){
+        ctx.strokeStyle=b.state==='warn'
+          ?(ink?'rgba(170,80,255,0.95)':'rgba(255,70,70,0.95)')
+          :'rgba(255,150,60,0.95)';
+        ctx.lineWidth=5;ctx.setLineDash([10,8]);ctx.lineDashOffset=-t*30;
+        ctx.beginPath();ctx.ellipse(tx,b.y-4,84,17,0,0,6.283);ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font='900 17px sans-serif';ctx.textAlign='center';
+        ctx.fillStyle=ink?'#ecd9ff':'#ffdddd';
+        ctx.lineWidth=4;ctx.strokeStyle='rgba(90,20,40,0.85)';
+        const wl=b.state==='warn'?(ink?'🦑 墨汁來啦！':'⚠️ 快離開紅圈！'):'💥 拍！';
+        ctx.strokeText(wl,tx,b.y-42);ctx.fillText(wl,tx,b.y-42);
+        if(!ink){ // raised / slamming tentacle
+          const lift=b.state==='warn'?190+Math.sin(t*18)*8:18;
+          ctx.strokeStyle='#c86bd8';ctx.lineWidth=34;ctx.lineCap='round';
+          ctx.beginPath();ctx.moveTo(b.x-70,b.y-70);
+          ctx.quadraticCurveTo((b.x+tx)/2,b.y-lift-90,tx,b.y-lift+34);
+          ctx.stroke();
+          ctx.fillStyle='#e8a8f2';ellipse(tx,b.y-lift+40,30,22);
+        }
+      }
     }
-    const squash=b.state==='tripped'||b.defeated?0.72:1;
-    ctx.save();ctx.translate(b.x,b.y);ctx.scale(1,squash);
+    const squash=b.defeated?0.72:(b.state==='restart'?0.9:1);
+    ctx.save();ctx.translate(b.x+(b.knock||0),b.y);ctx.scale(1,squash);
     ctx.strokeStyle='#b85ac8';ctx.lineWidth=25;ctx.lineCap='round';
     for(let i=0;i<5;i++){const tx=-92+i*46;
       ctx.beginPath();ctx.moveTo(tx,-28);
@@ -4778,23 +5014,55 @@ function drawWorld(t){
     ctx.fillStyle='rgba(255,255,255,0.35)';ellipse(-34,-164,34,22);
     ctx.fillStyle='#fff';ellipse(-34,-128,21,25);ellipse(34,-128,21,25);
     ctx.fillStyle='#33224d';
-    if(b.defeated||b.state==='tripped'){
+    if(b.defeated){
       ctx.strokeStyle='#33224d';ctx.lineWidth=5;ctx.lineCap='round';
       for(const ex of[-34,34]){ctx.beginPath();
         ctx.moveTo(ex-11,-139);ctx.lineTo(ex+11,-117);
         ctx.moveTo(ex+11,-139);ctx.lineTo(ex-11,-117);ctx.stroke()}
-    }else{ellipse(-30,-124,9,12);ellipse(30,-124,9,12)}
+    }else{ellipse(-30,-124,9,12);ellipse(30,-124,9,12);
+      const anger=5-b.hp; // angrier brows as HP drops
+      if(anger>0){ctx.strokeStyle='#5b1a6e';ctx.lineWidth=5;ctx.lineCap='round';
+        ctx.beginPath();
+        ctx.moveTo(-52,-152+anger*2);ctx.lineTo(-16,-140-anger*2);
+        ctx.moveTo(52,-152+anger*2);ctx.lineTo(16,-140-anger*2);ctx.stroke()}
+    }
     ctx.strokeStyle='#7a2c8c';ctx.lineWidth=5;ctx.lineCap='round';
     ctx.beginPath();
     if(b.defeated)ctx.arc(0,-72,20,Math.PI+0.4,2*Math.PI-0.4);
+    else if(b.state==='warn')ctx.arc(0,-84,13,0,6.283); // O mouth: about to attack
     else ctx.arc(0,-92,22,0.35,Math.PI-0.35);
     ctx.stroke();
     ctx.fillStyle='rgba(255,150,190,0.75)';ellipse(-66,-96,15,9);ellipse(66,-96,15,9);
     ctx.restore();
-    ctx.font='900 19px sans-serif';ctx.textAlign='center';
+    // hearts: octopus 5 on top, team 3 under it
+    ctx.font='900 20px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.lineWidth=5;ctx.strokeStyle='rgba(70,25,90,0.85)';ctx.fillStyle='#fff';
-    const bl=b.defeated?'🐙 絆倒啦！去終點！':'🐙 大章魚 '+'⭐'.repeat(b.trips)+'☆'.repeat(3-b.trips);
-    ctx.strokeText(bl,b.x,b.y-248);ctx.fillText(bl,b.x,b.y-248);
+    const bl=b.defeated?'🐙 打倒啦！去終點！'
+      :'🐙 '+'❤️'.repeat(Math.max(0,b.hp))+'🖤'.repeat(Math.max(0,5-b.hp));
+    ctx.strokeText(bl,b.x-40,b.y-238);ctx.fillText(bl,b.x-40,b.y-238);
+    // projectiles: arrows, spear, ink blobs
+    for(const pr of G.projectiles||[]){
+      const ang=Math.atan2(pr.vy,pr.vx);
+      ctx.save();ctx.translate(pr.x,pr.y);
+      if(pr.kind==='ink'){
+        ctx.fillStyle='#7a3fd1';ellipse(0,0,17,14);
+        ctx.fillStyle='rgba(200,150,255,0.8)';ellipse(-5,-5,6,5);
+      }else if(pr.kind==='arrow'){
+        ctx.rotate(ang);
+        ctx.strokeStyle='#8a5a33';ctx.lineWidth=4;ctx.lineCap='round';
+        ctx.beginPath();ctx.moveTo(-20,0);ctx.lineTo(16,0);ctx.stroke();
+        ctx.fillStyle='#e8eef7';ctx.beginPath();
+        ctx.moveTo(24,0);ctx.lineTo(12,-6);ctx.lineTo(12,6);ctx.closePath();ctx.fill();
+        ctx.fillStyle='#ff6ba8';ctx.beginPath();
+        ctx.moveTo(-20,0);ctx.lineTo(-30,-8);ctx.lineTo(-26,0);ctx.lineTo(-30,8);
+        ctx.closePath();ctx.fill();
+      }else{ // spear
+        ctx.rotate(ang+0.5);
+        ctx.font='34px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.fillText('🔱',0,0);
+      }
+      ctx.restore();
+    }
   }
   // hammers
   for(const h of G.hammers){
@@ -5155,6 +5423,41 @@ function drawWorld(t){
   mg.addColorStop(0,'rgba(255,255,255,0)');mg.addColorStop(1,'rgba(255,255,255,0.55)');
   ctx.fillStyle=mg;ctx.fillRect(G.cam.x-VW,G.fallY-60,VW*2,340);
 }
+function drawBossWeapons(t){
+  for(const p of[P1,P2]){
+  // v29 boss weapon in hand + aim arc + invulnerability ring
+  if(p.weapon&&G.boss&&!G.boss.defeated){
+    const wx=cx(p)+54,wy=cy(p)-10;
+    ctx.font='30px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    if(p.weapon==='spear'&&p.spearOut){/* spear is flying */}
+    else if(p.weapon==='spear'&&(p.thrustT||0)>0){
+      ctx.save();ctx.translate(cx(p)+64,cy(p)-10);ctx.rotate(0.5);
+      ctx.fillText('🔱',0,0);ctx.restore();
+    }else ctx.fillText(p.weapon==='bow'?'🏹':'🔱',wx,wy);
+    if((p.weaponCd||0)>0&&p.weapon==='bow'){
+      ctx.strokeStyle='rgba(255,255,255,0.75)';ctx.lineWidth=3.5;
+      ctx.beginPath();ctx.arc(wx,wy-30,9,-Math.PI/2,
+        -Math.PI/2+(1-p.weaponCd/0.95)*6.283);ctx.stroke();
+    }
+    if(p.aiming){
+      const ang=p.aimAngle||-0.42,v=990;
+      let px=cx(p)+26,py=cy(p)-14,vx=Math.cos(ang)*v,vy=Math.sin(ang)*v;
+      ctx.fillStyle='rgba(255,235,150,0.98)';ctx.strokeStyle='rgba(120,70,0,0.8)';ctx.lineWidth=1.6;
+      for(let i=0;i<26;i++){const st=0.055;vy+=950*st;px+=vx*st;py+=vy*st;
+        if(i%2===0){ctx.beginPath();ctx.arc(px,py,5.4,0,6.283);ctx.fill();ctx.stroke()}
+        if(py>G.boss.y)break}
+      ctx.font='900 16px sans-serif';ctx.fillStyle='#fff';
+      ctx.lineWidth=4;ctx.strokeStyle='rgba(51,36,77,0.8)';
+      const at='放開射箭！←→調角度';
+      ctx.strokeText(at,cx(p),p.y-92);ctx.fillText(at,cx(p),p.y-92);
+    }
+    if((p.bossInvuln||0)>0&&Math.sin(t*22)>0){
+      ctx.strokeStyle='rgba(255,120,160,0.85)';ctx.lineWidth=3.5;
+      ctx.beginPath();ctx.arc(cx(p),cy(p),44,0,6.283);ctx.stroke();
+    }
+  }
+  }
+}
 function drawRope(t){
   const ax=cx(P1),ay=feet(P1)-CHARS[G.char1].h*0.36,bx=cx(P2),by=feet(P2)-CHARS[G.char2].h*0.36;
   const d=dist(ax,ay,bx,by),taut=d>ropeLen()*0.96||!!G.rescue;
@@ -5455,7 +5758,7 @@ function render(t){
   drawWorld(t);
   drawRope(t);
   drawDarkness();
-  drawChar(P1,t,G.char1);drawChar(P2,t,G.char2);
+  drawChar(P1,t,G.char1);drawChar(P2,t,G.char2);drawBossWeapons(t);
   if(G.state!=='home'){
     drawLabel(P1,charLabel(1),CHARS[G.char1].col,G.char1);
     drawLabel(P2,charLabel(2),CHARS[G.char2].col,G.char2);
@@ -5492,6 +5795,14 @@ function updateHUD(){
   else if((G.gravDir||1)<0){hk.classList.remove('hidden');
     hk.textContent='🔄重力↑'}
   else hk.classList.add('hidden');
+  const hb=$('hudBoss');
+  if(G.boss&&!G.boss.defeated){hb.classList.remove('hidden');
+    hb.textContent='🐙'+'❤️'.repeat(Math.max(0,G.boss.hp))+
+      '🖤'.repeat(Math.max(0,5-G.boss.hp))+' 我們'+
+      '❤️'.repeat(Math.max(0,G.boss.teamHp))+
+      '🖤'.repeat(Math.max(0,3-G.boss.teamHp))+
+      ' '+(P1.weapon==='bow'?'🏹':'🔱')+(P2.weapon==='bow'?'🏹':'🔱')}
+  else hb.classList.add('hidden');
 }
 function setMuted(m){AudioSys.unlock();AudioSys.setMuted(m);
   $('btnSound').textContent=m?'🔇':'🔊';toast(m?'聲音關掉了':'聲音打開啦 🔊')}
@@ -6518,6 +6829,7 @@ function onNetMessage(msg,transport,conn){
       if(Net.role!=='host')break;
       Net.guestInput={left:!!msg.l,right:!!msg.r,jumpHeld:!!msg.j,
         jumpPressed:!!msg.jp||Net.guestInput.jumpPressed,down:!!msg.dn,
+        swap:!!msg.sw,
         np:(typeof msg.np==='number')?msg.np:Net.guestInput.np};
       break;
     case 'snap':if(Net.role==='guest')applySnapshot(msg);break;
@@ -6643,8 +6955,18 @@ function sendSnapshot(){
     cracks:G.platforms.filter(q=>q.type==='floe'||q.type==='lava')
       .map(q=>[q.solidNow?1:0,Math.round(q.alpha*100)/100,Math.round(q.y),
         Math.round((q.crackT||0)*100)/100,q.crackState==='solid'?1:0]),
-    boss:G.boss?[G.boss.trips,G.boss.state,Math.round(G.boss.t*100)/100,
-      Math.round(G.boss.targetX),G.boss.defeated?1:0]:null,
+    boss:G.boss?[G.boss.hp,G.boss.state,Math.round(G.boss.t*100)/100,
+      Math.round(G.boss.targetX),G.boss.defeated?1:0,G.boss.teamHp,
+      G.boss.target2X==null?-1:Math.round(G.boss.target2X),
+      Math.round((G.boss.flash||0)*100)/100,G.boss.attack||'slam']:null,
+    weapons:[P1.weapon||'',P2.weapon||'',
+      P1.aiming?Math.round((P1.aimAngle||0)*100):999,
+      P2.aiming?Math.round((P2.aimAngle||0)*100):999,
+      P1.spearOut?1:0,P2.spearOut?1:0,
+      Math.round((P1.thrustT||0)*100)/100,Math.round((P2.thrustT||0)*100)/100],
+    projs:(G.projectiles||[]).map(pr=>[pr.kind,Math.round(pr.x),Math.round(pr.y),
+      Math.round(pr.vx),Math.round(pr.vy),pr.owner,pr.state,
+      Math.round(pr.landX||0),Math.round(pr.landY||0)]),
     chutes:[P1.chute?1:0,P2.chute?1:0],hats:[G.hat1,G.hat2],
     p1:pack(P1),p2:pack(P2)});
 }
@@ -6741,8 +7063,36 @@ function applySnapshot(snap){
     snap.cracks.forEach((v,i)=>{const q=cls[i];
       if(q){q.solidNow=!!v[0];q.alpha=v[1];q.y=v[2];q.crackT=v[3];
         q.crackState=v[4]?'solid':'gone'}})}
-  if(snap.boss&&G.boss){G.boss.trips=snap.boss[0];G.boss.state=snap.boss[1];
-    G.boss.t=snap.boss[2];G.boss.targetX=snap.boss[3];G.boss.defeated=!!snap.boss[4]}
+  if(snap.boss&&G.boss){
+    const wasHp=G.boss.hp,wasTeam=G.boss.teamHp,wasDef=G.boss.defeated;
+    G.boss.hp=snap.boss[0];G.boss.state=snap.boss[1];
+    G.boss.t=snap.boss[2];G.boss.targetX=snap.boss[3];
+    G.boss.defeated=!!snap.boss[4];
+    if(snap.boss[5]!=null)G.boss.teamHp=snap.boss[5];
+    G.boss.target2X=(snap.boss[6]==null||snap.boss[6]<0)?null:snap.boss[6];
+    G.boss.flash=snap.boss[7]||0;G.boss.attack=snap.boss[8]||'slam';
+    if(G.state==='play'){
+      if(G.boss.hp<wasHp){AudioSys.bossHurt();
+        toast(G.boss.defeated?'🐙 打倒大章魚啦！終點門開了，快跑過去！'
+          :'🎯 打中啦！章魚剩 '+'❤️'.repeat(Math.max(0,G.boss.hp)))}
+      else if(G.boss.teamHp<wasTeam){AudioSys.teamHurt();G.shake=Math.max(G.shake,7);
+        toast(G.boss.teamHp<=0?'💔 被打倒了，再來一次！'
+          :'💔 被打到了！我們剩 '+'❤️'.repeat(Math.max(0,G.boss.teamHp)))}
+      else if(!wasDef&&G.boss.defeated)toast('🐙 打倒大章魚啦！去終點！');
+      if(G.boss.state==='warn'&&prev&&prev.boss&&prev.boss[1]!=='warn')
+        AudioSys.bossWarn();
+    }
+  }
+  if(snap.weapons){
+    P1.weapon=snap.weapons[0]||null;P2.weapon=snap.weapons[1]||null;
+    P1.aiming=snap.weapons[2]!==999;P2.aiming=snap.weapons[3]!==999;
+    if(P1.aiming)P1.aimAngle=snap.weapons[2]/100;
+    if(P2.aiming)P2.aimAngle=snap.weapons[3]/100;
+    P1.spearOut=!!snap.weapons[4];P2.spearOut=!!snap.weapons[5];
+    P1.thrustT=snap.weapons[6]||0;P2.thrustT=snap.weapons[7]||0;
+  }
+  if(snap.projs)G.projectiles=snap.projs.map(v=>({kind:v[0],x:v[1],y:v[2],
+    vx:v[3],vy:v[4],owner:v[5],state:v[6],landX:v[7],landY:v[8],t:0,grav:0}));
   if(snap.chutes){P1.chute=!!snap.chutes[0];P2.chute=!!snap.chutes[1]}
   if(snap.hats){G.hat1=snap.hats[0]||'none';G.hat2=snap.hats[1]||'none'}
   updateHUD();
@@ -6812,11 +7162,11 @@ function updateGuest(dt){
   // send my buttons to the host (on change + heartbeat; jump edge at once)
   const inp=humanInput('online');
   const jp=jumpQueued.p1;jumpQueued.p1=false;jumpQueued.p2=false;
-  const key=(inp.left?1:0)+''+(inp.right?1:0)+''+(inp.jumpHeld?1:0)+''+(inp.down?1:0);
+  const key=(inp.left?1:0)+''+(inp.right?1:0)+''+(inp.jumpHeld?1:0)+''+(inp.down?1:0)+''+(inp.swap?1:0);
   Net.inputTimer-=dt;
   if(key!==Net.lastInputKey||jp||Net.inputTimer<=0){
     Net.lastInputKey=key;Net.inputTimer=0.3;
-    Net.send({t:'input',l:inp.left,r:inp.right,j:inp.jumpHeld,jp,dn:!!inp.down,
+    Net.send({t:'input',l:inp.left,r:inp.right,j:inp.jumpHeld,jp,dn:!!inp.down,sw:!!inp.swap,
       np:(jp&&G.rescue)?Math.round(((G.rescuePressNp!==undefined&&G.rescuePressNp!==null)?G.rescuePressNp:
         (G.rescue.needleShown!==undefined?G.rescue.needleShown:needlePosOf(G.rescue)))*1000)/1000:undefined});
     if(jp)G.rescuePressNp=null;
@@ -6990,7 +7340,7 @@ window.__TP={G,Net,Sel,CHARS,CHAR_KEYS,normChar,openSelect,openOnline,startHost,
     boats:(G.boats||[]).length,carts:(G.carts||[]).length,
     floes:G.platforms.filter(q=>q.type==='floe').length,
     lava:G.platforms.filter(q=>q.type==='lava').length,
-    chutes:(G.chutes||[]).length,boss:G.boss?{trips:G.boss.trips,state:G.boss.state,defeated:G.boss.defeated}:null,
+    chutes:(G.chutes||[]).length,boss:G.boss?{hp:G.boss.hp,teamHp:G.boss.teamHp,state:G.boss.state,defeated:G.boss.defeated,weapons:[P1.weapon,P2.weapon]}:null,
     hats:[G.hat1,G.hat2],gravMul:G.gravMul||1,current:G.current||0,
     p1:{x:Math.round(cx(P1)),y:Math.round(cy(P1))},p2:{x:Math.round(cx(P2)),y:Math.round(cy(P2))}})};
 </script>
