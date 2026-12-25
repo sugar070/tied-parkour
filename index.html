@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>繩命共同體｜雙人綁繩跑酷</title>
-<!-- tied-parkour v20 glyph mini-segments integrated into normal levels (random letters/numbers, no special zone, no stick figures) --><style>
+<!-- tied-parkour v21 gentle wind (both directions toned way down) + glyph segments removed + cooperative AI --><style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#2b2140;
     font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
@@ -704,7 +704,7 @@ function writeSession(o){
 function myCharNow(){
   return G.mode==='online'?(Net.role==='guest'?G.char2:G.char1):G.char1;
 }
-const GEN_VER=4; // v20 glyph segments in normal gen; older resume saves restart the level
+const GEN_VER=5; // v21 glyph segments removed; older resume saves restart the level
 function snapshotSession(){
   return {v:1,gen:GEN_VER,mode:G.mode,level:G.level,seed:G.levelSeedSalt,
     keyGot:!!(G.key&&G.key.got),
@@ -961,7 +961,7 @@ const AudioSys={
     if(this.muted||!active)return;
     this.musicTimer-=dt; if(this.musicTimer>0)return;
     // gusts push the tempo up ~15%: 快走快走的感覺
-    this.musicTimer=m.step*(1-0.24*Math.min(1,this.windBoost||0));
+    this.musicTimer=m.step*(1-0.10*Math.min(1,this.windBoost||0));
     const sc=m.scale,deg=n=>sc[n%sc.length]+12*Math.floor(n/sc.length);
     const n=m.mel[this.step%32];
     if(n>=0){const f=m.root*Math.pow(2,deg(n)/12)*2;
@@ -996,7 +996,7 @@ const MECH={
  moving:{label:'會動的平台',intro:'這一關有會自己移動的平台，看準時機再跳上去，站穩了再跳下一步！'},
  bounce:{label:'彈簧跳跳',intro:'踩到紅色彈簧就會咻——飛高高！用它飛到上面那層吧。'},
  vanish:{label:'消失平台',intro:'有些平台會一閃一閃然後消失，別在上面站太久，抓準它出現的時候快快通過！'},
- wind:{label:'大風吹',intro:'💨 這一關風超大，還會一陣一陣的！聽到「風要來了」先站穩，順風時快走快走跑超快，逆風大陣風時站著不動比較不會被吹走，等風小一點再衝。'},
+ wind:{label:'大風吹',intro:'💨 這一關有一陣一陣的風，輕輕推著你們。順風跑快一點，逆風慢一點，都走得動，不用怕。'},
  conveyor:{label:'輸送帶',intro:'地上有輸送帶，會把你們往旁邊送。站上去之前先看箭頭往哪邊跑！'},
  hammer:{label:'旋轉大鎚',intro:'小心那支轉來轉去的大鎚，被打到會飛出去。等它轉過去再衝！'},
  spikes:{label:'尖刺荊棘',intro:'地上有尖尖的荊棘，碰到就要回檢查點。用跳的跨過去吧！'},
@@ -1019,8 +1019,6 @@ const MECH={
  size:{label:'變大變小',intro:'🍄✨ 紅色大蘑菇吃了會變大，可以撞碎裂開的石頭；藍色小蘑菇吃了會變小，可以鑽進小洞拿星星。效果一下子就沒了，兩個人各吃各的。'},
  cloud:{label:'雲朵平台',intro:'☁️ 雲朵站上去會慢慢下沉然後散掉，過幾秒又會長回來。不要在雲上發呆，跳跳跳快過去！'},
  ladder:{label:'爬梯子',intro:'🪜 梯子是真的可以爬的！走進梯子、按住跳就會往上爬，放開就停住，左右按可以離開梯子，爬到頂會自己跳上平台。'},
- glyph:{label:'字母數字小關',intro:'🔤 路上會出現一個超大的隨機字母或數字，在它裡面走、爬、跳，裡面還有小挑戰，星星會帶路喔！'},
- notepads:{label:'音符平台',intro:'🎵 踩上 Do Re Mi 音符平台會發出聲音，照著音階跳過去吧！'},
  windmill:{label:'風車葉片',intro:'🎡 大風車慢慢轉，跳上葉片站好，它會載你上去，到最高點跳到平台上。不要怕，葉片很寬很好站。'},
 };
 const SPECIAL={
@@ -1032,19 +1030,19 @@ const WEATHER={
  rain:{label:'🌧️ 下雨',intro:'🌧️ 今天下雨，地板有點滑，小心腳步。'},
  quake:{label:'🌍 地震',intro:'🌍 偶爾會地震，平台晃的時候站穩一點。'},
  meteor:{label:'☄️ 流星',intro:'☄️ 天上會掉流星，地上出現影子警告就快躲開，被砸到會飛出去喔。'},
- wind:{label:'💨 起風了',intro:'💨 今天起風了，會一陣一陣吹。順風快走快走，逆風大陣風時站穩等一下再走。'},
+ wind:{label:'💨 起風了',intro:'💨 今天起了一點風，會一陣一陣輕輕吹。順風快一點，逆風慢一點。'},
 };
 const MECH_ICON={moving:'🛗',bounce:'🔴',vanish:'👻',wind:'💨',conveyor:'➡️',hammer:'🔨',
  spikes:'🌵',seesaw:'⚖️',plates:'🔘',sling:'🛝',balance:'⚖️',ice:'🧊',portal:'🌀',
  key:'🔑',dark:'🌑',mushroom:'🍄',swing:'🪝',bubble:'🫧',box:'📦',notes:'🎵',
- magnet:'🧲',gravity:'🔄',fountain:'⛲',size:'🍄✨',cloud:'☁️',windmill:'🎡',glyph:'🔤',notepads:'🎵',ladder:'🪜'};
+ magnet:'🧲',gravity:'🔄',fountain:'⛲',size:'🍄✨',cloud:'☁️',windmill:'🎡',ladder:'🪜'};
 /* unlock level per mechanic (v16: several per level, drawn from this pool) */
 const MECH_UNLOCK={moving:2,mushroom:3,bounce:4,sling:6,swing:6,wind:7,portal:8,
  bubble:8,conveyor:9,fountain:9,key:11,cloud:11,hammer:12,box:12,balance:13,
  spikes:14,notes:14,plates:16,windmill:16,ice:17,size:17,dark:18,vanish:19,
- magnet:20,gravity:22,glyph:3,notepads:5,ladder:4};
+ magnet:20,gravity:22,ladder:4};
 function unlockedPool(level){
-  return Object.keys(MECH_UNLOCK).filter(m=>m!=='dark'&&m!=='glyph'&&m!=='notepads'&&m!=='ladder'&&MECH_UNLOCK[m]<=level);
+  return Object.keys(MECH_UNLOCK).filter(m=>m!=='dark'&&m!=='ladder'&&MECH_UNLOCK[m]<=level);
 }
 /* combo segments (v16): [main, extra] interacting in one segment.
    Extra is applied generically over the segment (see applyComboExtra). */
@@ -1056,24 +1054,6 @@ const COMBOS=[['mushroom','portal'],['ice','conveyor'],['sling','spikes'],
  ['box','ice'],['bubble','portal'],['windmill','wind'],['size','spikes']];
 function specialOf(level){return level%5===0?['tower','slide','bird'][(level/5-1)%3]:null}
 const MECH_SEQ=[null,'moving','mushroom','bounce',null,'sling','wind','portal','conveyor',null,'key','hammer','balance','spikes',null,'plates','ice','dark','vanish'];
-/* v20 glyph shape families: every A-Z / 0-9 maps to a traversable
-   platform template; the giant glyph is drawn behind the route. */
-const GLYPH_FAMILY={};
-for(const c of 'OQD0689B')GLYPH_FAMILY[c]='ring';
-for(const c of 'MWNZ')GLYPH_FAMILY[c]='zigzag';
-for(const c of 'EFLTI17')GLYPH_FAMILY[c]='steps';
-for(const c of 'AHUVY4')GLYPH_FAMILY[c]='arch';
-for(const c of 'XKRP')GLYPH_FAMILY[c]='cross';
-for(const c of 'CGJS235')GLYPH_FAMILY[c]='curve';
-const GLYPH_ALL='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-const GLYPH_TEMPLATES={
- ring:[[0,0,230],[280,-85,175],[505,-165,195],[750,-85,175],[975,0,250]],
- zigzag:[[0,0,230],[280,95,175],[505,-55,185],[745,95,175],[975,0,250]],
- steps:[[0,0,230],[270,-75,185],[505,-150,185],[745,-225,195],[990,-125,250]],
- arch:[[0,0,230],[280,-115,185],[515,-175,205],[770,-115,185],[1005,0,250]],
- cross:[[0,0,230],[280,-65,185],[515,-155,205],[770,-65,185],[1005,25,250]],
- curve:[[0,0,230],[285,-45,185],[525,-135,195],[770,-195,185],[1010,-95,250]],
-};
 const MECH_POOL=Object.keys(MECH);
 
 /* ================= game state ================= */
@@ -1088,7 +1068,7 @@ const G={
   windmills:[],windmillTips:[],
   windState:{phase:'calm',t:2.6,dir:1,strength:0.22,scale:1,seq:0},
   windPrompt:{text:'',t:0,kind:''},windParts:[],itemBoxes:[],ropeMul:1,ropeMulT:0,
-  glyphDeco:[],notePads:[],glyphInfo:[],ladders:[],
+  ladders:[],
   startSign:{x:14,y:320},genOpts:null,autoPlay:false,
   checkpoint:{x:120,y:300},checkpointOn:false,goal:null,startPlat:null,
   falls:0,starsGot:0,starsTotal:0,time:0,fallTimer:0,shake:0,clearTimer:0,
@@ -1161,7 +1141,7 @@ function genLevel(level){
   const pickFrom=(arr,n,exclude)=>{
     const c=arr.filter(m=>!(exclude||[]).includes(m)),out=[];
     // v18: wind and slingshot weighted up — players asked for more of both
-    const weight=m=>m==='wind'?3.2:m==='sling'?2.6:1;
+    const weight=m=>m==='wind'?1.5:m==='sling'?2.6:1; // v21 wind less often
     while(out.length<n&&c.length){
       let tot=0;for(const m of c)tot+=weight(m);
       let r=rng()*tot,idx=0;
@@ -1200,17 +1180,12 @@ function genLevel(level){
       }
     }
   }
-  /* v20: glyph mini-segments integrated into normal levels (no special
-     zone). ~42% of normal levels from L3 contain one, sometimes two;
-     note-pad segments occasionally. Test hook opts.mech='glyph'/'notepads'. */
-  if(opts.mech==='glyph'||opts.mech==='notepads'||opts.mech==='ladder')mechs=[opts.mech];
-  else if(!G.special&&level>=3&&level!==1){
-    if(rng()<0.42){
-      mechs.push('glyph');
-      if(rng()<0.20)mechs.push('glyph');
-    }
-    if(level>=5&&rng()<0.22)mechs.push('notepads');
-    if(level>=4&&rng()<0.20)mechs.push('ladder');
+  /* v21: letter/number glyph segments REMOVED (user: no useless
+     decoration). Only functional mechanics remain; real ladders can
+     still appear as a segment. */
+  if(opts.mech==='ladder')mechs=[opts.mech];
+  else if(!G.special&&level>=4){
+    if(rng()<0.20)mechs.push('ladder');
   }
   G.combo=combo;
   G.newMechs=newMechs.filter(m=>mechs.includes(m));
@@ -1220,8 +1195,8 @@ function genLevel(level){
   if(opts.weather!==undefined)G.weather=opts.weather;
   else if(level<=2)G.weather=null;
   else{const wr=rng();
-    G.weather=wr<0.32?null:wr<0.47?'rain':wr<0.60?'quake':wr<0.73?'meteor'
-      :(level>=5?'wind':'rain')}
+    G.weather=wr<0.40?null:wr<0.55?'rain':wr<0.67?'quake':wr<0.80?'meteor'
+      :(level>=5?'wind':'rain')} // v21 wind weather rarer
   if(G.special==='slide'&&G.weather&&G.weather!=='rain')G.weather=null;
   if(G.special==='tower'&&G.weather==='meteor')G.weather='quake';
   if(G.weather==='wind'&&mechs.includes('wind'))G.weather='rain'; // already windy
@@ -1235,15 +1210,15 @@ function genLevel(level){
      Mechanic wind = full strength in its zones; weather wind = milder
      but everywhere. */
   G.windDir=rng()<0.66?1:-1;
-  G.windState={phase:'warn',t:0.85,dir:G.windDir,strength:0.62,
-    scale:mechs.includes('wind')?(G.windDir<0?0.88:1):(G.weather==='wind'?0.8:0),seq:0};
+  G.windState={phase:'warn',t:0.9,dir:G.windDir,strength:0.34,
+    scale:mechs.includes('wind')?1:(G.weather==='wind'?0.8:0),seq:0};
   G.windPrompt={text:'',t:0,kind:''};G.windParts=[];
   G.platforms=[];G.pads=[];G.spikes=[];G.hammers=[];G.winds=[];G.stars=[];
   G.plates=[];G.gate=null;G.shrooms=[];G.portals=[];G.slings=[];G.key=null;G.props=[];
   G.swings=[];G.bubbleZone=null;G.boxes=[];G.notes=[];G.notesDoor=false;
   G.magnets=[];G.gravSwitches=[];G.gravDir=1;G.fountains=[];G.sizeShrooms=[];
   G.blocks=[];G.windmills=[];G.windmillTips=[];
-  G.glyphDeco=[];G.notePads=[];G.glyphInfo=[];G.ladders=[];
+  G.ladders=[];
   for(const p of[P1,P2]){p.bubble=false;p.swing=null;p.sizeMul=1;p.sizeT=0;p.h=42;p.w=36;
     p.item=null;p.itemT=0;p.shield=false;p.wingsGrace=0}
   G.ropeMul=1;G.ropeMulT=0;G.itemBoxes=[];
@@ -1254,8 +1229,8 @@ function genLevel(level){
   G.falls=0;G.starsGot=0;G.time=0;G.checkpointOn=false;G.particles.length=0;
   G.rescue=null;
   const diff=Math.min(1,(level-1)/11);
-  const gapMax=78+diff*58;
-  const upMax=52+diff*42;
+  const gapMax=58+diff*34; // v21 fairer gaps
+  const upMax=48+diff*34;
   const addPlat=(x,y,w,type,extra)=>{const p=Object.assign({x,y,w,h:26,type:type||'normal',
     baseX:x,baseY:y,dx:0,dy:0,angle:0,seed:rng()*100,solidNow:true,alpha:1},extra||{});
     G.platforms.push(p);return p};
@@ -1264,7 +1239,7 @@ function genLevel(level){
   const snowIce=()=>G.themeIdx===2&&rng()<0.55?'ice':'normal';
   // 🎁 item boxes: 1-2 per level from L4, on/near the route
   const placeItemBoxes=()=>{
-    if(level<4||opts.noItems)return; // keep any glyph-segment box
+    if(level<4||opts.noItems)return;
     const cand=G.platforms.filter(pl=>pl.w>=190&&
       !['start','goal','checkpoint','magnetCeil','gravCeil','cloud','vanish'].includes(pl.type));
     if(!cand.length)return;
@@ -1360,7 +1335,7 @@ function genLevel(level){
   G.checkpoint={x:96,y:320};G.startSign={x:14,y:320};
   let curX=360,curY=320;
   const segs=6+Math.min(5,Math.round(level*0.45));
-  const cpSeg=Math.floor(segs/2);
+  const cpSeg=Math.floor(segs*0.34),cpSeg2=Math.min(segs-2,Math.floor(segs*0.62)),cpSeg3=Math.min(segs-1,Math.floor(segs*0.85));
   let platesUsed=false,keyUsed=false,slingUsed=false,portalUsed=false;
   /* v16: spread this level's mechanics over distinct segments.
      New mechanic first (gentle intro), plates later, combo extra
@@ -1376,9 +1351,9 @@ function genLevel(level){
     const n=ordered.length;
     for(let k=0;k<n;k++){
       let pos=Math.round((k+1)*segs/(n+1));
-      if(pos===cpSeg)pos++;
-      while(pos<segs&&(segMech[pos]||pos===cpSeg))pos++;
-      if(pos>=segs){pos=segs-1;while(pos>0&&(segMech[pos]||pos===cpSeg))pos--}
+      if(pos===cpSeg||pos===cpSeg2||pos===cpSeg3)pos++;
+      while(pos<segs&&(segMech[pos]||pos===cpSeg||pos===cpSeg2||pos===cpSeg3))pos++;
+      if(pos>=segs){pos=segs-1;while(pos>0&&(segMech[pos]||pos===cpSeg||pos===cpSeg2||pos===cpSeg3))pos--}
       segMech[pos]=ordered[k];
       if(combo&&ordered[k]===combo[0])segExtra[pos]=combo[1];
     }
@@ -1434,31 +1409,32 @@ function genLevel(level){
     if(mech==='portal'&&portalUsed)mech='moving';
     let gap=R(gapMax*0.55,gapMax);
     // v18 fairness: level-wide headwind shrinks required jumps
-    if(G.windDir<0&&(mechs.includes('wind')||G.weather==='wind'))gap*=0.68;
+    if(G.windDir<0&&(mechs.includes('wind')||G.weather==='wind'))gap*=0.85; // v21 gentle wind
     let dy=R(-upMax,95);let ny=clamp(curY+dy,120,430);
     if(curY<190)ny=clamp(curY+R(70,160),190,410); // come back down after high ledges
     dy=ny-curY;
-    if(i===cpSeg){
+    if(i===cpSeg||i===cpSeg2||i===cpSeg3){
       const p=addPlat(curX+gap*0.8,ny,300,'checkpoint');
-      G.checkpointFlag={x:p.x+70,y:ny,plat:p};
+      if(i===cpSeg)G.checkpointFlag={x:p.x+70,y:ny,plat:p};
+      else G.extraCheckpoints.push({x:p.x+70,y:ny,plat:p,on:false});
       if(rng()<0.7)addStars(p.x+120,ny-64,3);
       curX=p.x+p.w;curY=ny;continue;
     }
     if(!mech||mech==='dark'){
-      const w=R(170,270)-diff*30,p=addPlat(curX+gap,ny,w,snowIce());
+      const w=R(235,335)-diff*24,p=addPlat(curX+gap,ny,w,snowIce());
       if(rng()<0.55)addStars(curX+gap*0.3,Math.min(curY,ny)-70,3);
       curX=p.x+p.w;curY=ny;
     }else if(mech==='moving'){
-      const vert=rng()<0.45,w=140;
+      const vert=rng()<0.45,w=168;
       const mx=curX+gap*0.75+(vert?0:55);
-      const p=addPlat(mx,ny,w,'moving',{axis:vert?'y':'x',range:vert?58:55,period:R(2.6,3.6),phase:rng()*6});
+      const p=addPlat(mx,ny,w,'moving',{axis:vert?'y':'x',range:vert?46:42,period:R(3.0,4.0),phase:rng()*6});
       if(rng()<0.5)addStars(mx+10,ny-110,3);
       curX=mx+w+(vert?0:55);curY=ny;
     }else if(mech==='bounce'){
       const p=addPlat(curX+gap,ny,240,snowIce());
       G.pads.push({x:p.x+p.w-86,y:ny,w:58,squash:0});
       const hy=clamp(ny-R(185,215),60,430);
-      const hp=addPlat(p.x+p.w+78,hy,220,snowIce());
+      const hp=addPlat(p.x+p.w+56,hy,240,snowIce());
       addStars(p.x+p.w+6,hy+40,3);
       curX=hp.x+hp.w;curY=hy;
     }else if(mech==='mushroom'){
@@ -1471,7 +1447,7 @@ function genLevel(level){
     }else if(mech==='sling'){
       slingUsed=true;
       const p=addPlat(curX+gap,ny,310,snowIce());
-      const land=addPlat(p.x+p.w+228,clamp(ny-R(-6,26),110,440),310,snowIce());
+      const land=addPlat(p.x+p.w+185,clamp(ny-R(-6,26),110,440),390,snowIce());
       G.slings.push({cupX:p.x+p.w-52,anchorX:p.x+78,y:ny,plat:p,
         landX:land.x+64,landY:land.y,landPlat:land,
         charge:0,occupant:0,anchored:0,state:'idle',cool:0});
@@ -1522,7 +1498,7 @@ function genLevel(level){
       curX=p.x+p.w;curY=ny;
     }else if(mech==='spikes'){
       const w=320,p=addPlat(curX+gap,ny,w,snowIce());
-      G.spikes.push({x:p.x+w/2-32,y:ny,w:64});
+      G.spikes.push({x:p.x+w/2-24,y:ny,w:48});
       addStars(p.x+w/2-46,ny-96,3);
       curX=p.x+p.w;curY=ny;
     }else if(mech==='seesaw'||mech==='balance'){
@@ -1532,22 +1508,22 @@ function genLevel(level){
       curX=p.x+p.w;curY=ny;
     }else if(mech==='swing'){
       const p=addPlat(curX+gap,ny,300,snowIce());
-      const land=addPlat(p.x+p.w+295,clamp(ny-8,110,440),300,snowIce());
+      const land=addPlat(p.x+p.w+238,clamp(ny-8,110,440),340,snowIce());
       for(const off of[118,192])
         G.swings.push({ax:p.x+p.w+off,ay:ny-238,len:192});
       addStars(p.x+p.w+70,ny-150,5,true);
       curX=land.x+land.w;curY=land.y;
     }else if(mech==='bubble'){
       const p=addPlat(curX+gap,ny,310,snowIce());
-      const hy=clamp(ny-252,40,430);
-      const hp=addPlat(p.x+p.w+105,hy,310,snowIce());
+      const hy=clamp(ny-224,40,430);
+      const hp=addPlat(p.x+p.w+78,hy,340,snowIce());
       G.bubbleZone={x:p.x+p.w-72,y:ny-58,topY:hy-46};
       addStars(p.x+p.w-30,hy+30,3);
       curX=hp.x+hp.w;curY=hy;
     }else if(mech==='box'){
       const p=addPlat(curX+gap,ny,540,snowIce());
-      const hy=clamp(ny-218,40,430);
-      const hp=addPlat(p.x+p.w+36,hy,290,snowIce());
+      const hy=clamp(ny-192,40,430);
+      const hp=addPlat(p.x+p.w+30,hy,320,snowIce());
       G.boxes.push({x:p.x+150,y:ny-64,w:64,h:64,vx:0,vy:0,
         homeX:p.x+150,homeY:ny-64,grounded:true,pushSndT:0});
       addStars(hp.x+60,hy-76,3);
@@ -1599,97 +1575,15 @@ function genLevel(level){
       curX=land.x+land.w;curY=ny;
     }else if(mech==='windmill'){
       const p=addPlat(curX+gap,ny,285,snowIce());
-      const hy=clamp(ny-238,40,430);
-      const land=addPlat(p.x+p.w+345,hy,300,snowIce());
-      G.windmills.push({x:p.x+p.w+172,y:ny-192,len:150,period:8.5,phase:rng()*6});
+      const hy=clamp(ny-204,40,430);
+      const mid=addPlat(p.x+p.w+46,ny,215,snowIce());
+      const land=addPlat(mid.x+mid.w+54,hy,340,snowIce());
+      G.windmills.push({x:mid.x+108,y:ny-178,len:142,period:9.5,phase:rng()*6});
+      // real ladder alternative: climb beside the windmill if riding
+      // the blades is too hard (windmill stays as the fun route)
+      G.ladders.push({x:mid.x+mid.w-34,yTop:hy,yBot:ny,topDir:1});
       addStars(p.x+p.w+110,ny-300,3);
       curX=land.x+land.w;curY=hy;
-    }else if(mech==='glyph'){
-      /* v20 glyph mini-segment: walk inside a giant random letter/digit.
-         Seeded glyph (online-identical), shape-family template route,
-         star trail guidance, one seeded mini-challenge variant. */
-      const ch=opts.glyph&&GLYPH_ALL.includes(opts.glyph)?opts.glyph
-        :GLYPH_ALL[Math.floor(rng()*GLYPH_ALL.length)];
-      const fam=GLYPH_FAMILY[ch]||'arch';
-      const tpl=GLYPH_TEMPLATES[fam];
-      const x0=curX+gap;
-      const dys=tpl.map(t=>t[1]);
-      let base=clamp(ny,150,400);
-      base=clamp(base,110-Math.min(...dys),445-Math.max(...dys));
-      const TINTS=['#ffd1e8','#ffe9a8','#b8ecff','#c9f2c0','#e3d5f7','#ffc9a8'];
-      const tint=TINTS[Math.floor(rng()*TINTS.length)];
-      const plats=tpl.map(t=>addPlat(x0+t[0],base+t[1],t[2],snowIce(),{tint}));
-      const exit=plats[plats.length-1];
-      const GLYPH_COLS=['rgba(90,167,216,0.50)','rgba(168,196,40,0.46)',
-        'rgba(255,111,165,0.50)','rgba(90,190,110,0.46)',
-        'rgba(245,180,60,0.50)','rgba(150,110,220,0.50)'];
-      G.glyphDeco.push({kind:'letter',x:x0+610,y:base-55,text:ch,size:470,
-        color:GLYPH_COLS[Math.floor(rng()*GLYPH_COLS.length)]});
-      // star trail along the glyph route
-      for(const pl of plats)addStars(pl.x+36,pl.baseY-72,3);
-      // seeded mini-challenge variant
-      const variants=['stars','itembox','spikes','mushroom','portal','wind','checkpoint','notes','ladder'];
-      if(G.keyDoor&&!keyUsed)variants.push('key','key');
-      let variant=opts.glyphVariant&&variants.includes(opts.glyphVariant)
-        ?opts.glyphVariant:variants[Math.floor(rng()*variants.length)];
-      const mid=plats[2];
-      if(variant==='itembox'&&level>=4){
-        G.itemBoxes.push({x:mid.x+mid.w/2,y:mid.baseY-68,
-          type:ITEM_KEYS[RI(0,ITEM_KEYS.length-1)],opened:false,ph:rng()*6,pop:0});
-      }else if(variant==='spikes'){
-        G.spikes.push({x:exit.x+exit.w-96,y:exit.baseY,w:60});
-      }else if(variant==='mushroom'){
-        G.shrooms.push({x:plats[1].x+plats[1].w-58,y:plats[1].baseY,squash:0});
-        addStars(mid.x+10,mid.baseY-190,5,true);
-      }else if(variant==='portal'&&!portalUsed){
-        portalUsed=true;
-        const a={x:plats[0].x+plats[0].w-52,y:plats[0].baseY,id:G.portals.length,
-          tx:exit.x+62,ty:exit.baseY,col:'#b07fe8'};
-        const b={x:exit.x+62,y:exit.baseY,id:G.portals.length+1,
-          tx:a.x,ty:plats[0].baseY,col:'#4fd8e8',exit:true};
-        G.portals.push(a,b);
-      }else if(variant==='wind'){
-        G.winds.push({x:x0-30,y:base-330,w:1280,h:330,dir:G.windDir,
-          force:G.windDir*(G.windDir>0?1250:900)});
-        if(!G.mechanics.includes('wind'))G.mechanics.push('wind');
-        G.windState.scale=Math.max(G.windState.scale,1);
-      }else if(variant==='checkpoint'){
-        G.extraCheckpoints.push({x:exit.x+56,y:exit.baseY,plat:exit,on:false});
-      }else if(variant==='notes'){
-        const labels=['Do','Re','Mi','Fa','Sol','La'];
-        const startIdx=RI(0,2);
-        plats.slice(1,4).forEach((pl,k)=>{
-          pl.note=labels[startIdx+k];
-          G.notePads.push({x:pl.x+pl.w/2,y:pl.baseY,label:labels[startIdx+k],
-            idx:startIdx+k,cd:0,plat:pl});
-        });
-      }else if(variant==='ladder'){
-        // REAL ladder: entry platform up to the glyph's middle platform
-        G.ladders.push({x:mid.x+34,yTop:mid.baseY,yBot:plats[0].baseY,topDir:1});
-      }else if(variant==='key'&&G.keyDoor&&!keyUsed){
-        keyUsed=true;
-        G.key={x:mid.x+mid.w/2,y:mid.baseY-56,got:false,carrier:0,ph:rng()*6};
-        G.pads.push({x:plats[1].x+48,y:plats[1].baseY,w:58,squash:0});
-      }else variant='stars';
-      G.glyphInfo.push({ch,family:fam,variant,x:x0});
-      curX=exit.x+exit.w;curY=exit.baseY;
-    }else if(mech==='notepads'){
-      /* v20 note-pad segment (from the music drawing, integrated):
-         Do Re Mi... platforms that sing when stepped on. */
-      const labels=['Do','Re','Mi','Fa','Sol','La'];
-      const startIdx=RI(0,2);
-      let px=curX+gap,py=clamp(ny,190,400);
-      const dirs=[-64,-64,64,64];
-      for(let k=0;k<4;k++){
-        const pl=addPlat(px,py,195,snowIce(),{note:labels[startIdx+k]});
-        G.notePads.push({x:px+97,y:py,label:labels[startIdx+k],
-          idx:startIdx+k,cd:0,plat:pl});
-        addStars(px+34,py-74,2);
-        px+=245;py=clamp(py+dirs[k],120,430);
-      }
-      G.glyphDeco.push({kind:'text',x:curX+gap+430,y:clamp(ny,190,400)-215,
-        text:'♪',size:150,color:'rgba(255,179,217,0.55)'});
-      curX=px-50;curY=py-dirs[3];
     }else if(mech==='ladder'){
       /* v20 real ladder segment: high platform you cannot jump to
          (rise 255 > jump height) — climb the ladder instead. */
@@ -1713,10 +1607,8 @@ function genLevel(level){
     if(extra)applyComboExtra(extra,segPlats,segX0,curX);
     if(mech&&segPlats.length){
       const fp=segPlats[0];
-      const gi=mech==='glyph'?G.glyphInfo[G.glyphInfo.length-1]:null;
       G.props.push({x:fp.x+34,y:fp.baseY,icon:MECH_ICON[mech]||'⭐',
-        label:gi?((/[0-9]/.test(gi.ch)?'數字小關：':'字母小關：')+gi.ch)
-          :MECH[mech].label});
+        label:MECH[mech].label});
       if(G.stars.length===starIdx0)
         addStars((segX0+curX)/2-46,Math.min(...segPlats.map(q=>q.baseY))-88,3);
     }
@@ -1744,7 +1636,7 @@ function respawn(snapCam){
   for(const p of[P1,P2]){p.bubble=false;p.swing=null;p.ladder=null;
     if(p.sizeMul!==1)setPlayerSize(p,1)}
   const cp=G.checkpoint;
-  if(G.bird){G.bird.x=cp.x-580;G.bird.y=cp.y-110}
+  if(G.bird){G.bird.x=cp.x-920;G.bird.y=cp.y-110}
   G.meteors.length=0;
   for(const sl of G.slings){sl.charge=0;sl.occupant=0;sl.state='idle'}
   for(const p of[P1,P2]){p.portalCd=0;p.lastPortalId=null;p.lastPortalT=0;
@@ -1821,6 +1713,19 @@ function aiInput(dt,me,partner){
   const out={left:false,right:false,jumpHeld:false,jumpPressed:false};
   if(G.state!=='play')return out;
   ai.jumpHoldT-=dt;ai.waitT-=dt;ai.hesitate-=dt;
+  /* v21 AI cooperation: 奶茶 paces with the human instead of racing
+     ahead. coop only for the AI partner (P2 in ai mode; in dual-AI
+     autoplay P1 is the leader bot and P2 cooperates with it). */
+  const coop=(me===P2&&G.mode==='ai');
+  ai.coopWaiting=false;
+  if(coop){
+    ai.partnerPace=ai.partnerPace===undefined?0:
+      ai.partnerPace+(Math.abs(partner.vx)-ai.partnerPace)*Math.min(1,dt*1.6);
+    ai.partnerStillT=(partner.grounded&&Math.abs(partner.vx)<28)?
+      (ai.partnerStillT||0)+dt:0;
+    ai.waitSayCd=Math.max(0,(ai.waitSayCd||0)-dt);
+    ai.waitHopCd=Math.max(0,(ai.waitHopCd||0)-dt);
+  }
   // v17 loop watchdog: teleported twice in 10s -> stop seeking
   // portals/mechanic goals for 12s, just follow partner/progress
   if(me.lastPortalT&&me.lastPortalT!==ai.seenPortalT){
@@ -1839,12 +1744,14 @@ function aiInput(dt,me,partner){
     if(meInCup&&partnerAnchored){
       // hold to charge, release near full -> launch (stepPlayer fires)
       return{left:false,right:false,
-        jumpHeld:sl.charge<0.88,jumpPressed:false};
+        jumpHeld:sl.charge<0.74,jumpPressed:false};
     }
     const partnerInCup=partner.grounded&&partner.standing===sl.plat&&
       Math.abs(cx(partner)-sl.cupX)<70;
     const partnerBeyond=cx(partner)>sl.cupX+190;
-    if(!partnerBeyond&&cx(me)<sl.cupX+60&&sl.cupX-cx(me)<560){
+    if(partnerBeyond&&cx(me)<sl.landX-40&&sl.landX-cx(me)<620&&partner.grounded)
+      targetX=sl.landX; // partner across: follow over the gap
+    else if(!partnerBeyond&&cx(me)<sl.cupX+60&&sl.cupX-cx(me)<560){
       if(partnerInCup||sl.occupant===partnerNum){
         targetX=sl.anchorX;
         if(Math.abs(cx(me)-sl.anchorX)<18&&me.grounded)standStill=true;
@@ -1857,10 +1764,12 @@ function aiInput(dt,me,partner){
   if(me.swing){ // pump right, release at forward peak
     const sw=me.swing;
     return{left:sw.thetaVel<0&&sw.theta<-0.5,right:!(sw.thetaVel<0&&sw.theta<-0.5),
-      jumpHeld:false,jumpPressed:sw.theta>0.5&&(sw.thetaVel>0.25||sw.theta>0.78)};
+      jumpHeld:false,jumpPressed:sw.theta>0.42&&(sw.thetaVel>0.2||sw.theta>0.7)};
   }
-  if(me.bubble){ // steer right toward the high platform
-    return{left:false,right:true,jumpHeld:false,jumpPressed:false};
+  if(me.bubble){ // steer right, pop near the top platform
+    const topY=G.bubbleZone?G.bubbleZone.topY:-1e9;
+    return{left:false,right:true,jumpHeld:false,
+      jumpPressed:cy(me)<topY+104&&cx(partner)>cx(me)-340};
   }
   // swing rings ahead: run and jump to grab
   if(targetX===null)for(const sw of G.swings){
@@ -1873,6 +1782,7 @@ function aiInput(dt,me,partner){
   }
   // bubble zone: walk in if partner isn't floating already / is past
   if(targetX===null&&G.bubbleZone&&!partner.bubble&&
+     (!coop||cx(partner)>G.bubbleZone.x-340)&&
      G.bubbleZone.x>cx(me)-40&&G.bubbleZone.x-cx(me)<430&&
      Math.abs(feet(me)-(G.bubbleZone.y+58))<90)
     targetX=G.bubbleZone.x;
@@ -1882,7 +1792,7 @@ function aiInput(dt,me,partner){
     if(f.x>cx(me)-70&&f.x-cx(me)<700&&Math.abs(feet(me)-f.y)<110&&
        !(G.notesDoor&&notesGotCount()<G.notes.length&&
          G.notes.some(n=>!n.got&&n.x<f.x-120))){
-      targetX=f.x;
+      targetX=feet(me)<f.topY+105?f.x+230:f.x;
       if(Math.abs(cx(me)-f.x)<20&&feet(me)>f.topY+120)standStill=true;
       break;
     }
@@ -1901,8 +1811,16 @@ function aiInput(dt,me,partner){
       break;
     }
   }
+  // pressure plates: each take own plate when in the gate area
+  if(G.gate&&!G.gate.latched&&cx(me)>G.plates[0].x-460&&cx(me)<G.gate.x+6&&
+     Math.abs(feet(me)-G.plates[0].y)<130){
+    const d0=Math.abs(cx(partner)-G.plates[0].x),d1=Math.abs(cx(partner)-G.plates[1].x);
+    const partnerOn=partner.grounded?(d0<42?0:d1<42?1:-1):-1;
+    const mine=partnerOn>=0?G.plates[1-partnerOn]:(me===P1?G.plates[0]:G.plates[1]);
+    targetX=mine.x;if(Math.abs(cx(me)-mine.x)<16&&me.grounded)standStill=true;
+  }
   // notes: collect the nearest ungot note ahead
-  if(targetX===null&&G.notesDoor){
+  if(targetX===null&&G.notesDoor&&(!coop||ai.partnerStillT<2.5)){
     const n=G.notes.filter(n=>!n.got)
       .sort((a,b)=>Math.abs(a.x-cx(me))-Math.abs(b.x-cx(me)))[0];
     if(n&&(Math.abs(n.x-cx(me))<560||cx(me)>G.goal.zoneL-700))targetX=n.x;
@@ -1917,12 +1835,19 @@ function aiInput(dt,me,partner){
   if(me.standing&&me.standing.type==='windmillTip'){
     const tip=me.standing;
     const wm=G.windmills[0];
-    if(wm&&tip.baseY<wm.y-wm.len*0.72){
-      out.right=true;out.jumpPressed=true;ai.jumpHoldT=0.3;return out;
+    if(wm&&tip.baseY<wm.y-wm.len*0.30&&cx(me)>wm.x-30){
+      out.right=true;out.jumpPressed=true;ai.jumpHoldT=0.38;return out;
+    }
+    // ladder beside this windmill: hop off low toward the ladder route
+    const ld=(G.ladders||[]).find(l=>wm&&Math.abs(l.x-wm.x)<340);
+    if(ld&&tip.baseY>wm.y+wm.len*0.45&&cx(me)<ld.x-40){
+      out.right=true;out.jumpPressed=true;ai.jumpHoldT=0.22;return out;
     }
     return{left:false,right:false,jumpHeld:false,jumpPressed:false};
   }
-  if(targetX===null&&G.windmills.length){
+  if(targetX===null&&G.windmills.length&&
+     !(G.ladders||[]).some(ld=>Math.abs(ld.x-G.windmills[0].x)<340&&
+       cx(me)<ld.x+60&&feet(me)>ld.yTop+80)){
     const wm=G.windmills[0];
     if(wm.x>cx(me)-60&&wm.x-cx(me)<460&&me.grounded){
       const lowTip=(G.windmillTips||[]).filter(t2=>t2.baseY>wm.y+wm.len*0.55)
@@ -1936,8 +1861,9 @@ function aiInput(dt,me,partner){
   if(me.standing&&me.standing.type==='cloud')
     targetX=Math.max(targetX||0,cx(me)+240);
   // key: go get it if I'm the closer one (or partner is past it)
-  if(targetX===null&&G.key&&!G.key.got&&cx(me)<G.key.x+300&&
-     Math.abs(cx(me)-G.key.x)<=Math.abs(cx(partner)-G.key.x)+120)
+  if(targetX===null&&G.key&&!G.key.got&&cx(me)<G.key.x+420&&
+     (Math.abs(cx(me)-G.key.x)<=Math.abs(cx(partner)-G.key.x)+160||
+      cx(partner)>G.key.x+200))
     targetX=G.key.x;
   // tower: climb to the next platform up
   if(targetX===null&&G.special==='tower'){
@@ -1971,16 +1897,19 @@ function aiInput(dt,me,partner){
     if(me.lastPortalId===po.id&&G.time-(me.lastPortalT||-99)<9)continue;
     if(po.tx<cx(me)+40&&G.special!=='tower')continue; // exit behind me
     if(po.x>cx(me)+6&&po.x-cx(me)<330&&Math.abs(feet(me)-po.y)<70&&
-       (po.tx>po.x||cx(partner)>po.x||G.special==='tower')){targetX=po.x;break}
+       (po.tx>po.x||cx(partner)>po.x||G.special==='tower')&&
+       (!coop||cx(partner)>po.x-320||G.special==='tower')){targetX=po.x;break}
   }
   // item box ahead: go open it 🎁
   if(targetX===null)for(const ib of (G.itemBoxes||[])){
-    if(!ib.opened&&ib.x>cx(me)+4&&ib.x-cx(me)<330&&Math.abs(feet(me)-66-ib.y)<120){
+    if(!ib.opened&&ib.x>cx(me)+4&&ib.x-cx(me)<330&&Math.abs(feet(me)-66-ib.y)<120&&
+       (!coop||cx(partner)>ib.x-360)){
       targetX=ib.x;break}
   }
   // mushroom ahead with a high ledge after it: go stomp it
   if(targetX===null)for(const sh of G.shrooms){
-    if(sh.x>cx(me)+4&&sh.x-cx(me)<300&&Math.abs(feet(me)-sh.y)<60){
+    if(sh.x>cx(me)+4&&sh.x-cx(me)<300&&Math.abs(feet(me)-sh.y)<60&&
+       (!coop||cx(partner)>sh.x-330)){
       targetX=sh.x;break}
   }
   if(targetX===null&&G.autoPlay&&me===P1&&G.special!=='tower'&&
@@ -2022,6 +1951,61 @@ function aiInput(dt,me,partner){
       return{left:false,right:false,jumpHeld:true,jumpPressed:false};
     }
   }
+  /* v21 cooperation leash: cap how far ahead of the partner any target
+     may pull the AI (~185px; 280 in bird/slide where stopping is bad),
+     wait at safe spots, respect rope tension, hurry only to catch up. */
+  if(coop&&targetX!==null){
+    const lead=cx(me)-cx(partner);
+    const danger=me.standing&&['cloud','vanish'].includes(me.standing.type);
+    const balanceHelp=me.standing&&me.standing.type==='seesaw'&&me.standing.balance;
+    const platesHelp=G.gate&&!G.gate.latched&&cx(me)>G.plates[0].x-520;
+    const mechHelp=platesHelp||
+      G.boxes.some(b=>Math.abs(targetX-b.x)<260)||
+      G.slings.some(sl=>Math.abs(targetX-sl.anchorX)<60||Math.abs(targetX-sl.cupX)<60||Math.abs(targetX-sl.landX)<60);
+    if(G.special==='tower'){
+      // vertical leash: don't climb far above the partner
+      if(cy(partner)-cy(me)>270&&me.grounded&&!danger){
+        standStill=true;ai.coopWaiting=true;targetX=cx(me);}
+    }else if(!danger&&!balanceHelp){
+      const leashCap=(G.special==='bird'||G.special==='slide')?280:185;
+      // partner falling/dangling: stop and brace, don't drag them
+      if(!partner.grounded&&partner.vy>260&&lead>40&&me.grounded){
+        standStill=true;ai.coopWaiting=true;targetX=cx(me);
+      }
+      // rope taut with partner behind: stop, or step back toward them
+      else if(ropeD>ropeLen()*0.98&&lead>110&&me.grounded){
+        targetX=cx(partner)+110;ai.coopWaiting=true;
+      }else if(ropeD>ropeLen()*0.90&&lead>130&&me.grounded&&
+               G.special!=='bird'&&G.special!=='slide'){
+        standStill=true;ai.coopWaiting=true;targetX=cx(me);
+      }
+      // catch-up: partner far ahead -> skip detours, rejoin first
+      else if(lead<-320&&!platesHelp&&targetX<cx(partner)-160){
+        targetX=cx(partner)+64;
+      }
+      // leash cap on forward targets (moving back to help is exempt)
+      else if(!mechHelp&&targetX>cx(partner)+leashCap&&targetX>cx(me)-10){
+        targetX=cx(partner)+leashCap;
+        if(lead>=leashCap-24&&me.grounded&&
+           G.special!=='bird'&&G.special!=='slide'){
+          standStill=true;ai.coopWaiting=true;targetX=cx(me);
+        }
+      }
+      // partner stopped a while and I'm ahead: wait with them
+      if(!ai.coopWaiting&&!mechHelp&&ai.partnerStillT>1.2&&lead>55&&me.grounded&&
+         G.special!=='bird'&&G.special!=='slide'&&!danger){
+        standStill=true;ai.coopWaiting=true;targetX=cx(me);
+      }
+    }
+    if(ai.coopWaiting&&me.grounded){
+      me.face=cx(partner)<cx(me)?-1:1; // look back at partner
+      if(ai.waitSayCd<=0&&ai.partnerStillT>1.2){
+        const lines=['等你～','慢慢來，我在這','不急，我等你','一起走～'];
+        ai.waitLineIdx=((ai.waitLineIdx||0)+1)%lines.length;
+        say(lines[ai.waitLineIdx],1.7);ai.waitSayCd=11;
+      }
+    }
+  }
   let dir=0;
   if(!standStill&&targetX!==null){
     if(cx(me)<targetX-14)dir=1;else if(cx(me)>targetX+14)dir=-1;
@@ -2030,6 +2014,14 @@ function aiInput(dt,me,partner){
   if(me.grounded&&me.standing&&(me.standing.type==='ice'||me.standing.ice)&&targetX!==null&&
      Math.abs(cx(me)-targetX)<86&&Math.abs(me.vx)>125)
     dir=me.vx>0?-1:1;
+  // moving platform too far: wait at the edge for it to come closer
+  if(dir>0&&me.grounded&&!groundAhead(cx(me),feet(me),1)){
+    const mp=G.platforms.filter(p=>p.type==='moving'&&p.x>cx(me)+120&&
+      Math.abs(p.baseY-feet(me))<190).sort((a,b)=>a.x-b.x)[0];
+    const landNear=G.platforms.some(p=>p.solidNow&&p.type!=='moving'&&
+      p.x>cx(me)+10&&p.x-cx(me)<235&&Math.abs(p.baseY-feet(me))<170);
+    if(mp&&!landNear)dir=0;
+  }
   // wait for a vanishing platform to come back
   if(dir>0&&me.grounded){
     const next=G.platforms.filter(p=>p.x>cx(me)+10).sort((a,b)=>a.x-b.x)[0];
@@ -2048,16 +2040,15 @@ function aiInput(dt,me,partner){
     if(wnd&&me.grounded&&dir>0&&G.special!=='bird'){
       const gapAhead=!groundAhead(cx(me),feet(me),1);
       ai.windWait=(ai.windWait||0)+dt;
-      if(wnd.dir<0&&wnd.phase==='gust'&&gapAhead&&ai.windWait<2.4)dir=0;
-      else if(wnd.dir<0&&wnd.phase==='warn'&&gapAhead&&
-              Math.abs(cx(me)-targetX)>300&&ai.windWait<1.2)dir=0;
-      else ai.windWait=0;
+      ai.windWait=0; // v21 gentle wind: AI just keeps moving
       // tailwind gust: brake before gaps so we don't overshoot
       if(wnd.dir>0&&wnd.phase==='gust'&&me.vx>430&&gapAhead)dir=-1;
       if(wnd.dir>0&&me.vx>610)dir=-1; // too fast: brake
       if(wnd.dir>0&&G.goal&&cx(me)>G.goal.zoneL-260&&me.vx>340)dir=-1;
     }
   }
+  if(!me.grounded&&targetX!==null&&Math.abs(targetX-cx(me))>30)
+    dir=targetX>cx(me)?1:-1; // air control toward target
   out.left=dir<0;out.right=dir>0;
   // jumping (not while ceiling-walking flipped: just walk to switch)
   if(me.grounded&&dir!==0&&ai.hesitate<=0&&(me.grav||1)>0){
@@ -2067,7 +2058,7 @@ function aiInput(dt,me,partner){
       p.y<feet(me)-38&&p.y>feet(me)-175);
     const spikeAhead=G.spikes.some(s=>Math.abs((s.x+s.w/2)-cx(me))<70+Math.abs(me.vx)*0.30&&Math.abs(s.y-feet(me))<40);
     const partnerHigh=cy(partner)<cy(me)-115&&ropeD>ROPE*0.85;
-    const partnerBlock=partner.grounded&&Math.abs(cx(partner)-cx(me))<54&&
+    const partnerBlock=!(coop&&ai.partnerStillT>1.2)&&partner.grounded&&Math.abs(cx(partner)-cx(me))<54&&
       Math.sign(cx(partner)-cx(me))===dir&&Math.abs(cy(partner)-cy(me))<42&&
       targetX!==null&&(targetX-cx(me))*dir>110;
     const keyAbove=G.key&&!G.key.got&&Math.abs(cx(me)-G.key.x)<120&&
@@ -2081,10 +2072,21 @@ function aiInput(dt,me,partner){
       G.platforms.some(pl=>feet(me)-pl.baseY>46&&feet(me)-pl.baseY<210);
     if(aheadGap||stepUp||spikeAhead||partnerHigh||partnerBlock||
        keyAbove||noteAbove||shroomNear||towerJump){
-      out.jumpPressed=true;ai.jumpHoldT=0.30;ai.hesitate=0.12+Math.random()*0.15;
+      out.jumpPressed=true;ai.jumpHoldT=0.34;ai.hesitate=0.05+Math.random()*0.08;
     }
   }
   if(me.grounded&&standStill&&cy(partner)<cy(me)-130&&ropeD>ROPE*0.9){out.jumpPressed=true;ai.jumpHoldT=0.3}
+  // progress watchdog: grounded but not advancing -> hop toward target,
+  // repeated stuck -> back up for a run-up (helps real AI partner too)
+  if(me.grounded&&targetX!==null&&Math.abs(targetX-cx(me))>120&&!(coop&&ai.partnerStillT>1.2)){
+    if(ai.progRefX===undefined||Math.abs(cx(me)-ai.progRefX)>90){
+      ai.progRefX=cx(me);ai.progT=0;ai.progStuck=0}
+    else{ai.progT=(ai.progT||0)+dt;
+      if(ai.progT>4.5){ai.progT=0;ai.progRefX=cx(me);ai.progStuck=(ai.progStuck||0)+1;
+        out.jumpPressed=true;ai.jumpHoldT=0.34;
+        if(ai.progStuck>=2){out.left=targetX>cx(me);out.right=targetX<cx(me);
+          ai.progStuck=0}}}
+  }else{ai.progT=0;ai.progRefX=cx(me)}
   // stuck? hop (position-based: running into partner/wall keeps vx full)
   if(me.grounded&&dir!==0){
     if(ai.stuckRefX===undefined||Math.abs(cx(me)-ai.stuckRefX)>26){
@@ -2205,8 +2207,8 @@ function updatePlatforms(dt){
       const a=G.time*(Math.PI*2/wm.period)+wm.phase+i*Math.PI/2;
       const tx=wm.x+Math.cos(a)*wm.len,ty=wm.y+Math.sin(a)*wm.len;
       const prev=wm['tip'+i]||{x:tx,y:ty};
-      const tip={x:tx-38,y:ty,w:76,h:16,type:'windmillTip',solidNow:true,
-        baseX:tx-38,baseY:ty,dx:tx-38-prev.x,dy:ty-prev.y,angle:0,seed:0,alpha:1};
+      const tip={x:tx-48,y:ty,w:96,h:16,type:'windmillTip',solidNow:true,
+        baseX:tx-48,baseY:ty,dx:tx-48-prev.x,dy:ty-prev.y,angle:0,seed:0,alpha:1};
       wm['tip'+i]={x:tx-38,y:ty};
       G.windmillTips.push(tip);
       // keep standing players glued to their tip
@@ -2315,10 +2317,16 @@ function stepPlayer(p,inp,dt,speedMul){
   const wnd=windAt(p);
   p.windLean=wnd?wnd.dir*wnd.strength:0;
   let maxSp=speed*(onSlide?1.65:onIce?1.12:1);
-  if(wnd&&dir===wnd.dir&&wnd.dir>0)maxSp+=400*wnd.strength; // tailwind run boost (v18: shoves you)
-  if(wnd&&dir!==0&&dir!==wnd.dir)maxSp=Math.max(72,maxSp-215*wnd.strength);
+  /* v21 GENTLE wind (user: wind was way too strong): a noticeable
+     push, never dominating. Tail gust run cap ~361, head gust ~228
+     (RUN 278); jumps change by <~25%. */
+  if(wnd&&dir===wnd.dir&&wnd.dir>0)
+    maxSp+=(p.grounded?125:70)*wnd.strength;
+  const opposing=wnd&&dir!==0&&dir!==wnd.dir;
+  if(opposing)maxSp=Math.max(maxSp*(p.grounded?0.74:0.84),
+    maxSp*(1-(p.grounded?0.30:0.20)*wnd.strength));
   let accelEff=accel;
-  if(wnd&&dir!==0&&dir!==wnd.dir)accelEff=accel*(1-0.65*Math.min(1,wnd.strength));
+  if(opposing)accelEff=accel*(1-0.20*Math.min(1,wnd.strength));
   if(dir!==0){
     if(Math.abs(p.vx)>maxSp&&Math.sign(p.vx)===dir)
       p.vx-=Math.sign(p.vx)*Math.min(Math.abs(p.vx)-maxSp,1500*dt); // keep momentum, decay gently
@@ -2339,12 +2347,12 @@ function stepPlayer(p,inp,dt,speedMul){
   // Standing still grounded = brace, barely pushed. Calm windows
   // between gusts are the time to cross headwind gaps.
   if(wnd){
-    const windSpeed=wnd.dir*(wnd.dir>0?760:395)*wnd.strength;
+    const windSpeed=wnd.dir*(wnd.dir>0?360:170)*wnd.strength;
     let k;
-    if(!p.grounded)k=2.5;
-    else if(dir===0)k=wnd.dir>0?0.42:0.07;     // tailwind carries idle; headwind brace holds
-    else if(dir===wnd.dir)k=0.95;              // running with it: carried
-    else k=0.72;                               // pushing into it: shoved back
+    if(!p.grounded)k=opposing?0.40:0.65;
+    else if(dir===0)k=wnd.dir>0?0.08:0.07;     // idle: barely pushed either way
+    else if(dir===wnd.dir)k=0.50;              // running with it: gentle carry
+    else k=0.22;                               // pushing into it: a bit slower
     p.vx+=(windSpeed-p.vx)*Math.min(1,k*dt);
     if(p.grounded&&dir===0&&Math.abs(p.vx)<26)p.vx=lerp(p.vx,0,Math.min(1,dt*7));
   }
@@ -2377,7 +2385,7 @@ function stepPlayer(p,inp,dt,speedMul){
   if(inSling&&inSling.occupant===(p===P1?1:2)&&inSling.charge>0.10&&!inp.jumpHeld){
     const c=inSling.charge;
     inSling.charge=0;inSling.occupant=0;
-    p.vx=540+460*c;p.vy=-(500+330*c);
+    p.vx=470+300*c;p.vy=-(430+240*c);
     p.grounded=false;p.standing=null;p.jumpCut=true;p.squash=-0.55;p.face=1;
     p.slingT=0.9;
     AudioSys.slingLaunch();puff(cx(p),feet(p),20);sparkle(cx(p),cy(p));
@@ -2390,8 +2398,8 @@ function stepPlayer(p,inp,dt,speedMul){
     for(const sl of G.slings)if(sl.occupant===(p===P1?1:2)){sl.occupant=0;sl.charge=0}
   }
   // jumping (coyote + buffer + variable height)
-  if(inp.jumpPressed)p.jumpBuf=0.13;else p.jumpBuf-=dt;
-  if(p.grounded)p.coyote=0.11;else p.coyote-=dt;
+  if(inp.jumpPressed)p.jumpBuf=0.18;else p.jumpBuf-=dt;
+  if(p.grounded)p.coyote=0.16;else p.coyote-=dt;
   const partner=p===P1?P2:P1;
   const ropeD=dist(cx(p),cy(p),cx(partner),cy(partner));
   p.hangCd-=dt;
@@ -2454,9 +2462,9 @@ function stepPlayer(p,inp,dt,speedMul){
   for(const pad of G.pads){
     if(p.vy>60&&cx(p)>pad.x-6&&cx(p)<pad.x+pad.w+6&&feet(p)>pad.y-26&&prevFeet<=pad.y+8){
       p.vy=-1300;p.grounded=false;p.standing=null;p.squash=-0.55;pad.squash=1;
-      {const pt=p===P1?P2:P1;
-       if(G.special!=='slide'&&dist(cx(p),cy(p),cx(pt),cy(pt))<400){pt.vy=Math.min(pt.vy,-820);
-         pt.grounded=false;pt.standing=null}}
+      {const pt=p===P1?P2:P1; // partner only if right beside the pad
+       if(G.special!=='slide'&&pt.grounded&&dist(cx(p),cy(p),cx(pt),cy(pt))<150){
+         pt.vy=Math.min(pt.vy,-760);pt.grounded=false;pt.standing=null}}
       AudioSys.boing();puff(cx(p),pad.y,8);say(p===P2?'咻——！':'',1.2);
     }
   }
@@ -2479,9 +2487,9 @@ function stepPlayer(p,inp,dt,speedMul){
     const grounds=G.platforms.concat(G.windmillTips||[]);
     for(const pl of grounds){
       if(!pl.solidNow)continue;
-      if(cx(p)<pl.x-12||cx(p)>pl.x+pl.w+12)continue;
+      if(cx(p)<pl.x-20||cx(p)>pl.x+pl.w+20)continue;
       const top=topAt(pl,cx(p));
-      if(prevFeet<=top+16&&feet(p)>=top-4&&top<bestTop){best=pl;bestTop=top}
+      if(prevFeet<=top+26&&feet(p)>=top-4&&top<bestTop){best=pl;bestTop=top}
     }
     for(const b of G.boxes){ // stand on the crate
       if(cx(p)<b.x-8||cx(p)>b.x+b.w+8)continue;
@@ -2542,7 +2550,7 @@ function stepPlayer(p,inp,dt,speedMul){
         Math.abs(feet(partner)-(b.y+b.h))<70;
       if(iPush&&ptPush&&p.grounded){
         const mover=pushDir>0?cx(p)>=cx(partner):cx(p)<=cx(partner);
-        if(mover)b.x+=pushDir*104*dt;
+        if(mover)b.x+=pushDir*132*dt;
         if(b.pushSndT<=0){AudioSys.boxPush();b.pushSndT=0.3}
         p.x=fromLeft?b.x-p.w:b.x+b.w;
       }else{
@@ -2605,13 +2613,15 @@ function ropeConstraint(dt){
   const ux=dx/d,uy=dy/d,stretch=d-ropeLen();
   G.ropeStretch=stretch;
   const rel=(b.vx-a.vx)*ux+(b.vy-a.vy)*uy; // separating speed
-  const wa=a.grounded?0.32:1,wb=b.grounded?0.32:1,tot=wa+wb;
+  let wa=a.grounded?0.12:1,wb=b.grounded?0.12:1;
+  if((a.slingT||0)>0)wb=0.05;if((b.slingT||0)>0)wa=0.05; // anchor holds
+  const tot=wa+wb;
   if(stretch>0){
     let accel=20*stretch+0.42*stretch*stretch+1.7*rel;
     // gentler when both running/flying together; full spring only
     // when one partner anchors the other (the dangling bounce)
     if(a.grounded===b.grounded)accel*=0.55;
-    if((a.slingT||0)>0||(b.slingT||0)>0)accel*=0.35; // just launched: let them fly
+    if((a.slingT||0)>0||(b.slingT||0)>0)accel*=0.15; // just launched: let them fly
     accel=clamp(accel,-2600,7800);
     a.vx+=ux*accel*(wa/tot)*dt;a.vy+=uy*accel*(wa/tot)*dt;
     b.vx-=ux*accel*(wb/tot)*dt;b.vy-=uy*accel*(wb/tot)*dt;
@@ -2675,7 +2685,7 @@ function checkEvents(dt){
         AudioSys.bubblePop();say(p===P2?'泡泡破啦！':'',1.3);puff(cx(p),cy(p),12);
         continue;
       }
-      if(cx(p)>s.x+8&&cx(p)<s.x+s.w-8&&feet(p)>s.y-16&&feet(p)<s.y+22&&p.vy>-260){
+      if(cx(p)>s.x+13&&cx(p)<s.x+s.w-13&&feet(p)>s.y-7&&feet(p)<s.y+22&&p.vy>-260){
         if(p.shield){p.shield=false;if(p.item==='shield')p.item=null;
           p.vy=-560;p.vx=(cx(p)>s.x+s.w/2?1:-1)*300;p.grounded=false;
           p.standing=null;p.hurtCd=1.2;AudioSys.shieldPop();
@@ -2792,15 +2802,6 @@ function checkEvents(dt){
       }
     }
   }
-  // v19 music note pads: stepping on Do Re Mi... plays that pitch
-  for(const np of (G.notePads||[])){
-    np.cd=Math.max(0,(np.cd||0)-dt);
-    if(np.cd>0)continue;
-    for(const p of[P1,P2])if(p.grounded&&p.standing===np.plat){
-      np.cd=0.55;AudioSys.noteTone(np.idx);sparkle(np.x,np.y-26);
-      say(np.label+'♪',0.9);break;
-    }
-  }
   // checkpoint
   const cf=G.checkpointFlag;
   if(cf&&!G.checkpointOn&&
@@ -2880,13 +2881,13 @@ function windPromptShow(text,kind){
 function spawnWindParts(dt){
   const ws=G.windState;
   if(!windActive()||G.state!=='play')return;
-  const rate=ws.phase==='gust'?110:ws.phase==='warn'?60:34;
+  const rate=ws.phase==='gust'?42:ws.phase==='warn'?26:14;
   if(Math.random()<dt*rate&&G.windParts.length<240){
     const dir=ws.dir;
     G.windParts.push({
       x:G.cam.x-dir*(VW/G.cam.zoom/2+60)+ (Math.random()-0.5)*160,
       y:G.cam.y+(Math.random()-0.62)*(VH/G.cam.zoom),
-      vx:dir*(560+980*ws.strength)*(0.75+Math.random()*0.55),
+      vx:dir*(340+460*ws.strength)*(0.75+Math.random()*0.55),
       vy:(Math.random()-0.5)*70,life:1.5+Math.random(),t:0,
       r:3+Math.random()*5,rot:Math.random()*6,
       col:['#8fe388','#ffd9ec','#fff3b0','#b8f1cc'][Math.floor(Math.random()*4)]});
@@ -2905,34 +2906,35 @@ function updateWind(dt){
   ws.t-=dt;
   const ease=(a,b,f)=>a+(b-a)*f;
   if(ws.phase==='calm'){
-    ws.strength=ease(ws.strength,0.58,Math.min(1,dt*2.4));
-    if(ws.t<=0){ws.phase='warn';ws.t=0.85;ws.seq++;
+    ws.strength=ease(ws.strength,0.34,Math.min(1,dt*2.4));
+    if(ws.t<=0){ws.phase='warn';ws.t=ws.dir<0?1.1:0.9;ws.seq++;
       windPromptShow('風要來了！💨','warn');
-      say('風要來了，站穩喔！',1.5)}
+      say('風要來了～',1.3)}
   }else if(ws.phase==='warn'){
-    ws.strength=ease(0.58,0.86,1-Math.max(0,ws.t)/0.85);
-    if(ws.t<=0){ws.phase='gust';ws.t=3.8+Math.random()*1.8;ws.seq++;
+    ws.strength=ease(0.34,0.52,1-Math.max(0,ws.t)/(ws.dir<0?1.1:0.9));
+    if(ws.t<=0){ws.phase='gust';
+      ws.t=2.2+Math.random()*0.9;ws.seq++; // v21 shorter gusts
       if(ws.dir>0){windPromptShow('快走快走！💨','tail');
         say('順風！快走快走！',1.6)}
-      else windPromptShow('逆風！站穩頂住！💨','head')}
+      else windPromptShow('逆風來啦～💨','head')}
   }else if(ws.phase==='gust'){
-    ws.strength=ease(ws.strength,ws.dir>0?1.18:0.95,Math.min(1,dt*3.6));
+    ws.strength=ease(ws.strength,ws.dir>0?0.72:0.68,Math.min(1,dt*3.6));
     if(ws.t<=0){ws.phase='ease';ws.t=0.9;ws.seq++}
-  }else{ // ease back to strong base wind (never truly calm)
-    ws.strength=ease(ws.dir>0?1.18:0.95,0.58,1-Math.max(0,ws.t)/0.9);
-    if(ws.t<=0){ws.phase='calm';ws.t=1.1+Math.random()*0.9;ws.seq++}
+  }else{ // ease back to light base wind
+    ws.strength=ease(ws.dir>0?0.72:0.68,0.34,1-Math.max(0,ws.t)/0.9);
+    if(ws.t<=0){ws.phase='calm';ws.t=2.2+Math.random()*1.2;ws.seq++}
   }
   spawnWindParts(dt);
-  AudioSys.windBoost=ws.strength*ws.scale;
-  AudioSys.setWindAudio(ws.strength*ws.scale);
+  AudioSys.windBoost=ws.strength*ws.scale*0.6;
+  AudioSys.setWindAudio(ws.strength*ws.scale*0.6);
 }
 /* guest: state arrives via snapshot; just visuals + audio + prompt */
 function updateWindVisual(dt){
   updateWindParts(dt);
   if(!windActive()){AudioSys.windBoost=0;return}
   spawnWindParts(dt);
-  AudioSys.windBoost=G.windState.strength*G.windState.scale;
-  AudioSys.setWindAudio(G.windState.strength*G.windState.scale);
+  AudioSys.windBoost=G.windState.strength*G.windState.scale*0.6;
+  AudioSys.setWindAudio(G.windState.strength*G.windState.scale*0.6);
 }
 
 /* ================= weather events + bird chase ================= */
@@ -2978,7 +2980,7 @@ function updateBird(dt){
   const b=G.bird;if(!b||G.state!=='play')return;
   /* big bird advances slowly from behind; pauses during rescue
      (update() returns early then) so climbing is never rushed */
-  const speed=112+Math.min(34,G.level*1.25);
+  const speed=88+Math.min(28,G.level*0.85); // v21 gentler bird
   const tx=Math.min(cx(P1),cx(P2));
   b.x+=speed*dt;
   const wantY=(cy(P1)+cy(P2))/2-56;
@@ -2988,7 +2990,7 @@ function updateBird(dt){
   if(G.birdScreechT<=0&&tx-b.x<620){AudioSys.birdScreech();G.birdScreechT=4.5;
     if(tx-b.x<430)say('大鳥追上來啦，快跑！',1.6)}
   for(const p of[P1,P2])
-    if(dist(cx(p),cy(p),b.x+34,b.y+16)<84){failTogether('bird');return}
+    if(dist(cx(p),cy(p),b.x+34,b.y+16)<62){failTogether('bird');return}
 }
 /* ================= rhythm rope rescue =================
    One player dangles in a pit on the rope; the partner braces above.
@@ -3126,9 +3128,9 @@ function tryStartRescue(dt){
     const partner=p===P1?P2:P1;
     let dangling=false;
     if(!p.grounded&&partner.grounded&&partner.standing&&p.vy>-170&&
-       cy(p)>cy(partner)+105&&
-       feet(p)>topAt(partner.standing,cx(partner))+55&&
-       dist(cx(p),cy(p),cx(partner),cy(partner))>ROPE*0.80){
+       cy(p)>cy(partner)+82&&
+       feet(p)>topAt(partner.standing,cx(partner))+42&&
+       dist(cx(p),cy(p),cx(partner),cy(partner))>ROPE*0.72){
       // only a real pit: no platform waiting just below the dangler
       const floorBelow=G.platforms.some(pl=>pl.solidNow&&
         cx(p)>pl.x-14&&cx(p)<pl.x+pl.w+14&&
@@ -3136,7 +3138,7 @@ function tryStartRescue(dt){
       dangling=!floorBelow;
     }
     p.hangSustain=dangling?p.hangSustain+dt:0;
-    if(p.hangSustain>0.22){p.hangSustain=0;startRescue(p,partner);return}
+    if(p.hangSustain>0.08){p.hangSustain=0;startRescue(p,partner);return}
   }
 }
 function updateRescue(dt,in1,in2){
@@ -3314,7 +3316,18 @@ function update(dt){
   const sub=3,sdt=dt/sub;
   for(let i=0;i<sub;i++){
     stepPlayer(P1,in1,sdt,1);
-    const aiBoost=(G.mode==='ai'&&cx(P2)<cx(P1)-255)?1.14:1; // online: no boost, fair for both
+    /* v21 pace matching: AI hurries only to catch up, otherwise runs
+       at/below the human's pace and slows right down when ahead. */
+    let aiBoost=1;
+    if(G.mode==='ai'){
+      const lead2=cx(P2)-cx(P1);
+      if(lead2<-255)aiBoost=1.14;                    // catch up
+      else if(G.special==='tower'&&cy(P1)-cy(P2)>220)aiBoost=0.55;
+      else if(lead2>170)aiBoost=0.50;
+      else if(lead2>110)aiBoost=0.68;
+      else if(lead2>55&&Math.abs(P1.vx)<65)aiBoost=0.60;
+      else aiBoost=(G.special==='bird'||G.special==='slide')?1.0:0.92;
+    }
     stepPlayer(P2,in2,sdt,aiBoost);
     ropeConstraint(sdt);
   }
@@ -3329,7 +3342,7 @@ function update(dt){
   const mx=(cx(P1)+cx(P2))/2,my=(cy(P1)+cy(P2))/2;
   const sep=dist(cx(P1),cy(P1),cx(P2),cy(P2));
   let zoom=targetZoom(VW,VH,sep,Math.abs(cy(P1)-cy(P2)));
-  if(windActive())zoom*=1-0.07*G.windState.strength; // gust: slight zoom-out
+  if(windActive())zoom*=1-0.03*G.windState.strength; // gust: slight zoom-out
   const k=1-Math.pow(0.0015,dt);
   G.cam.x=lerp(G.cam.x,mx+55,k);G.cam.y=lerp(G.cam.y,my-25,k);
   G.cam.zoom=lerp(G.cam.zoom,zoom,1-Math.pow(0.01,dt));
@@ -3496,9 +3509,7 @@ function drawPlatform(p,t){
     (p.type==='ice'||p.ice)?'#cdeeff':p.type==='slide'?'#ffd9a0':
     p.tint?p.tint:th.top;
   rr(p.x-2,p.y-5,p.w+4,15,7);ctx.fill();
-  if(p.note){ctx.fillStyle='#7a3a5e';ctx.font='900 17px sans-serif';
     ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillText('♪ '+p.note,p.x+p.w/2,p.y+2)}
   if(p.type==='ice'||p.ice){
     ctx.strokeStyle='rgba(255,255,255,0.95)';ctx.lineWidth=3;ctx.lineCap='round';
     for(let i=0;i<p.w/56;i++){const ix=p.x+22+i*56+hash1(p.seed+i)*16;
@@ -3595,20 +3606,7 @@ function drawStar(x,y,r,rot){
     const px=Math.cos(a)*rad,py=Math.sin(a)*rad;i?ctx.lineTo(px,py):ctx.moveTo(px,py)}
   ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
 }
-function drawGlyphDeco(t){
-  if(!G.glyphDeco||!G.glyphDeco.length)return;
-  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
-  for(const d of G.glyphDeco){
-    ctx.font='900 '+d.size+'px "PingFang TC","Microsoft JhengHei",sans-serif';
-    ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.strokeStyle='rgba(255,255,255,0.65)';
-    ctx.lineWidth=Math.max(3,d.size/16);ctx.strokeText(d.text,d.x,d.y);
-    ctx.fillStyle=d.color;ctx.fillText(d.text,d.x,d.y);
-  }
-  ctx.restore();
-}
 function drawWorld(t){
-  drawGlyphDeco(t);
   const th=G.theme;
   // wind zones: streaks speed up / brighten with the gust
   const ws=G.windState,wStr=windActive()?ws.strength*ws.scale:0.25;
@@ -3617,12 +3615,12 @@ function drawWorld(t){
     rr(w.x,w.y,w.w,w.h,24);ctx.fill();
     ctx.strokeStyle='rgba(255,255,255,'+(0.45+wStr*0.5).toFixed(3)+')';
     ctx.lineWidth=3+wStr*3;ctx.lineCap='round';
-    const nStreak=ws.phase==='gust'?11:7;
+    const nStreak=ws.phase==='gust'?6:4;
     for(let i=0;i<nStreak;i++){
-      const speed=240+980*wStr,span=w.w-70;
+      const speed=200+520*wStr,span=w.w-70;
       let lx=w.x+35+(((hash1(i*19)*span)+t*speed*w.dir)%span+span)%span;
       const ly=w.y+26+hash1(i*23)*(w.h-52)+Math.sin(t*7+i*2)*4*wStr;
-      const len=26+64*wStr;
+      const len=20+40*wStr;
       ctx.beginPath();ctx.moveTo(lx-w.dir*len,ly);ctx.lineTo(lx+w.dir*20,ly);
       ctx.lineTo(lx+w.dir*8,ly-8);ctx.moveTo(lx+w.dir*20,ly);ctx.lineTo(lx+w.dir*8,ly+8);ctx.stroke();
     }
@@ -4233,12 +4231,12 @@ function drawWindFx(t){
   const ws=G.windState;
   if(ws&&ws.scale>0&&ws.strength>0.72&&G.state==='play'){
     ctx.save();ctx.strokeStyle='rgba(255,255,255,0.5)';ctx.lineCap='round';
-    for(let i=0;i<26;i++){
-      const sp=900+ws.strength*700;
+    for(let i=0;i<12;i++){
+      const sp=520+ws.strength*380;
       const lx=G.cam.x-ws.dir*((hash1(i*31)*1400+t*sp)%1400-700);
       const ly=G.cam.y-260+hash1(i*47)*520;
       ctx.lineWidth=2+hash1(i*7)*2.5;ctx.globalAlpha=0.16+hash1(i*13)*0.3;
-      ctx.beginPath();ctx.moveTo(lx,ly);ctx.lineTo(lx+ws.dir*(70+ws.strength*90),ly);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(lx,ly);ctx.lineTo(lx+ws.dir*(44+ws.strength*50),ly);ctx.stroke();
     }
     ctx.restore();ctx.globalAlpha=1;
   }
@@ -4419,16 +4417,13 @@ function beginLevel(mode,level,opts){
     const parts=[];
     if(G.special)parts.push(SPECIAL[G.special].intro);
     if(G.mechanics.length){
-      let gi2=0;
-      parts.push('這一關有：'+G.mechanics.map(m=>{
-        if(m==='glyph'){const g=G.glyphInfo[gi2++];
-          return g?(/[0-9]/.test(g.ch)?'🔢 數字小關：':'🔤 字母小關：')+g.ch:'🔤 字母數字小關'}
-        return (MECH_ICON[m]||'')+MECH[m].label}).join('・')+'。');
+      parts.push('這一關有：'+G.mechanics.map(m=>
+        (MECH_ICON[m]||'')+MECH[m].label).join('・')+'。');
     }
     for(const nm of (G.newMechs||[]))parts.push(MECH[nm].intro);
     if(G.mechanics.includes('wind')||G.weather==='wind')parts.push(G.windDir>0
-      ?'💨 這一關整關都是順風，風會推著你們跑，跳起來還會飛更遠，快走快走！'
-      :'💨 這一關整關都是逆風，風會把你們往回吹！跑不動就站著不動站穩，陣風過了再衝，跳的時候小心被吹回來。');
+      ?'💨 這一關是順風，風會輕輕推著你們跑，快一點點。'
+      :'💨 這一關是逆風，會跑得慢一點點，但一直往前跑就走得動，不會卡住。');
     if(G.combo)parts.push('還有組合機關：'+(MECH_ICON[G.combo[0]]||'')+MECH[G.combo[0]].label+
       '＋'+(MECH_ICON[G.combo[1]]||'')+MECH[G.combo[1]].label+'，小心配合喔！');
     if(G.weather)parts.push(WEATHER[G.weather].intro);
@@ -5394,7 +5389,7 @@ function applySnapshot(snap){
     if(snap.wind[5]!==prevSeq&&G.state==='play'){
       if(snap.wind[0]==='warn')windPromptShow('風要來了！💨','warn');
       else if(snap.wind[0]==='gust')
-        windPromptShow(snap.wind[2]>0?'快走快走！💨':'逆風！站穩頂住！💨',
+        windPromptShow(snap.wind[2]>0?'快走快走！💨':'逆風來啦～💨',
           snap.wind[2]>0?'tail':'head');
     }
   }
@@ -5534,7 +5529,7 @@ function updateGuest(dt){
   const mx=(cx(P1)+cx(P2))/2,my=(cy(P1)+cy(P2))/2;
   const sep=dist(cx(P1),cy(P1),cx(P2),cy(P2));
   let zoom=targetZoom(VW,VH,sep,Math.abs(cy(P1)-cy(P2)));
-  if(windActive())zoom*=1-0.07*G.windState.strength;
+  if(windActive())zoom*=1-0.03*G.windState.strength;
   const k=1-Math.pow(0.0015,dt);
   G.cam.x=lerp(G.cam.x,mx+55,k);G.cam.y=lerp(G.cam.y,my-25,k);
   G.cam.zoom=lerp(G.cam.zoom,zoom,1-Math.pow(0.01,dt));
@@ -5644,7 +5639,6 @@ window.__TP={G,Net,Sel,CHARS,CHAR_KEYS,normChar,openSelect,openOnline,startHost,
   setNeedlePhase:ph=>{if(G.rescue)G.rescue.phase=ph},
   levelInfo:()=>({level:G.level,theme:G.theme.name,mechanics:G.mechanics.slice(),
     special:G.special,weather:G.weather,dark:G.dark,
-    glyphs:G.glyphInfo.map(g=>g.ch+':'+g.family+':'+g.variant),
     key:G.key?{got:G.key.got,carrier:G.key.carrier,x:Math.round(G.key.x),y:Math.round(G.key.y)}:null,
     bird:G.bird?{x:Math.round(G.bird.x),y:Math.round(G.bird.y)}:null,
     slings:G.slings.length,portals:G.portals.length,shrooms:G.shrooms.length,
