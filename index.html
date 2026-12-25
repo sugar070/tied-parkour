@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>繩命共同體｜雙人綁繩跑酷</title>
-<!-- tied-parkour v22 OPEN letter-collection door (collect O P E N to open finish) + gentle wind + cooperative AI --><style>
+<!-- tied-parkour v23 slingshot usability (slow charge, power meter, true aim arc, safe landing, anchor optional) + OPEN door + gentle wind + cooperative AI --><style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#2b2140;
     font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
@@ -1008,7 +1008,7 @@ const MECH={
  spikes:{label:'尖刺荊棘',intro:'地上有尖尖的荊棘，碰到就要回檢查點。用跳的跨過去吧！'},
  seesaw:{label:'翹翹板',intro:'這一關的板子像翹翹板，你們站哪邊它就往哪邊倒。兩個人一起站中間比較穩喔。'},
  plates:{label:'雙人機關',intro:'前面有一道門，要兩個人同時各站一個圓圈機關，門才會開。一個人站是沒用的喔！'},
- sling:{label:'彈射繩',intro:'🛝 彈射繩！一個人站上錨點圓圈拉住，另一個人站進彈弓裡按住跳蓄力、放開就咻——彈過大坑！彈過去的人再站好，把夥伴拉過來。'},
+ sling:{label:'彈射繩',intro:'🛝 彈射繩！站上彈弓，按住跳蓄力，看著虛線和落點，放開就咻——飛過去！左右可以微調落點，蓄滿也不會飛過頭。夥伴站旁邊圈圈拉住更穩，沒站好也能彈。過去的人在對面等，換夥伴自己彈過來。'},
  balance:{label:'雙人蹺蹺板',intro:'⚖️ 雙人蹺蹺板！板子會照你們站的位置傾斜，兩個人擠同一邊就會滑下去，分開站、保持平衡慢慢走。'},
  ice:{label:'冰面',intro:'🧊 地板結冰啦，超滑的，煞不住車！用繩子互相拉著煞車，慢慢滑過去。'},
  portal:{label:'傳送門',intro:'🌀 傳送門！紫色的是入口、青色的是出口，走進紫色的門就會從青色的門出來，出口只能出不能進，不會被傳回去。繩子還連著喔，別把夥伴扯飛了。'},
@@ -1473,7 +1473,7 @@ function genLevel(level){
       const land=addPlat(p.x+p.w+185,clamp(ny-R(-6,26),110,440),390,snowIce());
       G.slings.push({cupX:p.x+p.w-52,anchorX:p.x+78,y:ny,plat:p,
         landX:land.x+64,landY:land.y,landPlat:land,
-        charge:0,occupant:0,anchored:0,state:'idle',cool:0});
+        charge:0,aim:0,occupant:0,anchored:0,state:'idle',cool:0,lastFlyer:0});
       addStars(p.x+p.w+66,ny-205,5,true); // hidden arc over the big gap
       curX=land.x+land.w;curY=land.y;
     }else if(mech==='portal'){
@@ -1631,7 +1631,7 @@ function genLevel(level){
     if(mech&&segPlats.length){
       const fp=segPlats[0];
       G.props.push({x:fp.x+34,y:fp.baseY,icon:MECH_ICON[mech]||'⭐',
-        label:MECH[mech].label});
+        label:mech==='sling'?'站上彈弓・按住跳蓄力':MECH[mech].label});
       if(G.stars.length===starIdx0)
         addStars((segX0+curX)/2-46,Math.min(...segPlats.map(q=>q.baseY))-88,3);
     }
@@ -1694,7 +1694,7 @@ function respawn(snapCam){
   const cp=G.checkpoint;
   if(G.bird){G.bird.x=cp.x-920;G.bird.y=cp.y-110}
   G.meteors.length=0;
-  for(const sl of G.slings){sl.charge=0;sl.occupant=0;sl.state='idle'}
+  for(const sl of G.slings){sl.charge=0;sl.aim=0;sl.occupant=0;sl.state='idle';sl.lastFlyer=0}
   for(const p of[P1,P2]){p.portalCd=0;p.lastPortalId=null;p.lastPortalT=0;
     if(p.ai){p.ai.teleTimes=[];p.ai.noPortalUntil=0;p.ai.seenPortalT=0}}
   P1.x=cp.x-46;P1.y=cp.y-P1.h;P2.x=cp.x+24;P2.y=cp.y-P2.h;
@@ -1794,25 +1794,26 @@ function aiInput(dt,me,partner){
   const myNum=me===P1?1:2, partnerNum=partner===P1?1:2;
   /* slingshot roles: anchor for partner, or sit in the cup & charge */
   for(const sl of G.slings){
-    const partnerAnchored=partner.grounded&&partner.standing===sl.plat&&
-      Math.abs(cx(partner)-sl.anchorX)<52;
     const meInCup=me.grounded&&me.standing===sl.plat&&Math.abs(cx(me)-sl.cupX)<36;
-    if(meInCup&&partnerAnchored){
-      // hold to charge, release near full -> launch (stepPlayer fires)
+    if(meInCup&&(sl.occupant===myNum||sl.charge>0||
+       cx(partner)>sl.cupX-260)){
+      // v23: anchor is a bonus, not a requirement — charge and go
+      // (release ~0.62 = middle of the good zone, safe landing)
       return{left:false,right:false,
-        jumpHeld:sl.charge<0.74,jumpPressed:false};
+        jumpHeld:sl.charge<0.62,jumpPressed:false};
     }
     const partnerInCup=partner.grounded&&partner.standing===sl.plat&&
-      Math.abs(cx(partner)-sl.cupX)<70;
+      Math.abs(cx(partner)-sl.cupX)<150;
     const partnerBeyond=cx(partner)>sl.cupX+190;
-    if(partnerBeyond&&cx(me)<sl.landX-40&&sl.landX-cx(me)<620&&partner.grounded)
-      targetX=sl.landX; // partner across: follow over the gap
-    else if(!partnerBeyond&&cx(me)<sl.cupX+60&&sl.cupX-cx(me)<560){
+    if(partnerBeyond&&cx(me)<sl.cupX+60&&sl.cupX-cx(me)<700){
+      targetX=sl.cupX; // partner across: my turn to launch myself over
+    }else if(!partnerBeyond&&cx(me)<sl.cupX+60&&sl.cupX-cx(me)<620){
       if(partnerInCup||sl.occupant===partnerNum){
+        // partner in/near the cup: hurry to the anchor pad and hold
         targetX=sl.anchorX;
         if(Math.abs(cx(me)-sl.anchorX)<18&&me.grounded)standStill=true;
       }else if(cx(partner)<sl.cupX+40){
-        targetX=sl.cupX; // I launch; partner will anchor (or already does)
+        targetX=sl.cupX; // I launch first; partner anchors / follows
       }
     }
   }
@@ -2010,8 +2011,10 @@ function aiInput(dt,me,partner){
   // v20 ladders: climb when on one; head for a ladder whose top is
   // the way forward/up (partner above or route continues up there)
   if(me.ladder)return{left:false,right:false,jumpHeld:true,jumpPressed:false};
+  const slingRole=targetX!==null&&G.slings.some(sl=>
+    Math.abs(targetX-sl.anchorX)<60||Math.abs(targetX-sl.cupX)<60);
   for(const ld of (G.ladders||[])){
-    if(Math.abs(feet(me)-ld.yBot)<70&&Math.abs(cx(me)-ld.x)<190&&
+    if(!slingRole&&Math.abs(feet(me)-ld.yBot)<70&&Math.abs(cx(me)-ld.x)<190&&
        (cy(partner)<ld.yTop+40||targetX===null||targetX>ld.x-40)){
       if(Math.abs(cx(me)-ld.x)>16)
         return{left:cx(me)>ld.x,right:cx(me)<ld.x,jumpHeld:false,jumpPressed:false};
@@ -2050,7 +2053,7 @@ function aiInput(dt,me,partner){
         standStill=true;ai.coopWaiting=true;targetX=cx(me);
       }
       // catch-up: partner far ahead -> skip detours, rejoin first
-      else if(lead<-320&&!platesHelp&&targetX<cx(partner)-160){
+      else if(lead<-320&&!platesHelp&&!mechHelp&&targetX<cx(partner)-160){
         targetX=cx(partner)+64;
       }
       // leash cap on forward targets (moving back to help is exempt)
@@ -2297,6 +2300,18 @@ function updatePlatforms(dt){
   }
   if(G.gate&&G.gate.latched&&G.gate.open<1)G.gate.open=Math.min(1,G.gate.open+dt*0.9);
 }
+/* v23 slingshot shot solver: charge moves the landing target across
+   the SAFE part of the landing platform (never into the pit, even at
+   full charge), left/right aim shifts it a bit. The aim arc preview
+   uses this exact velocity, so what you see is where you land. */
+function slingShot(sl,p){
+  const c=clamp(sl.charge||0,0,1),aim=clamp(sl.aim||0,-1,1);
+  const lo=sl.landPlat.x+58,hi=sl.landPlat.x+sl.landPlat.w-58;
+  const targetX=clamp(sl.landX-64+c*205+aim*86,lo,hi);
+  const T=0.62+0.28*c; // flight time: gentle tap = short hop arc
+  return{vx:(targetX-cx(p))/T,
+    vy:((sl.landY-feet(p))-0.5*GRAV*T*T)/T,targetX,T,c,aim};
+}
 function stepPlayer(p,inp,dt,speedMul){
   const prevFeet=feet(p),prevY=p.y,prevCx=cx(p);
   if(p.sizeT>0){p.sizeT-=dt;if(p.sizeT<=0)setPlayerSize(p,1)}
@@ -2405,7 +2420,9 @@ function stepPlayer(p,inp,dt,speedMul){
     maxSp*(1-(p.grounded?0.30:0.20)*wnd.strength));
   let accelEff=accel;
   if(opposing)accelEff=accel*(1-0.20*Math.min(1,wnd.strength));
-  if(dir!==0){
+  if(dir!==0&&(p.slingT||0)>0&&!p.grounded){
+    p.face=1; // sling flight: keep launch velocity, arc stays true
+  }else if(dir!==0){
     if(Math.abs(p.vx)>maxSp&&Math.sign(p.vx)===dir)
       p.vx-=Math.sign(p.vx)*Math.min(Math.abs(p.vx)-maxSp,1500*dt); // keep momentum, decay gently
     else p.vx=clamp(p.vx+dir*accelEff*dt,-maxSp,maxSp);
@@ -2413,7 +2430,7 @@ function stepPlayer(p,inp,dt,speedMul){
   else if(p.grounded&&onIce)p.vx=lerp(p.vx,0,1-Math.pow(0.55,dt)); // ice: barely brakes
   else if(p.grounded&&slippery)p.vx=lerp(p.vx,0,1-Math.pow(0.004,dt));
   else if(p.grounded&&!(wnd&&wnd.dir>0))p.vx=lerp(p.vx,0,1-Math.pow(0.000001,dt));
-  else p.vx=lerp(p.vx,0,1-Math.pow(0.35,dt));
+  else if((p.slingT||0)<=0)p.vx=lerp(p.vx,0,1-Math.pow(0.35,dt)); // sling flight: no air drag, arc is true
   if(onSlide&&p.stun<=0){ // downhill: gravity pulls you along
     p.vx=Math.min(p.vx+620*dt,470);
     if(Math.random()<dt*8)puff(cx(p)-20,feet(p),1);
@@ -2439,41 +2456,58 @@ function stepPlayer(p,inp,dt,speedMul){
     p.vx+=p.standing.angle*(p.standing.balance?2100:1500)*dt;
   p.portalCd=Math.max(0,(p.portalCd||0)-dt);
   p.slingT=Math.max(0,(p.slingT||0)-dt);
-  /* slingshot: partner anchors on the pad, you sit in the cup,
-     hold jump to charge (aim arc shows), release to launch */
+  /* v23 slingshot: stand in the cup, hold jump to charge slowly
+     (1.2s to full), left/right nudges the landing spot, release to
+     fly. Partner on the anchor pad = steadier + sparkles, but NOT
+     required (v22 silently did nothing without an anchor — that was
+     the confusing part). Release almost instantly / press down =
+     cancel, no punishment. Full charge still lands ON the platform. */
   let inSling=null;
   for(const sl of G.slings){
-    const partner2=p===P1?P2:P1;
-    const anchored=partner2.grounded&&partner2.standing===sl.plat&&
-      Math.abs(cx(partner2)-sl.anchorX)<52;
-    sl.anchored=anchored?(partner2===P1?1:2):0;
-    if(p.grounded&&p.standing===sl.plat&&Math.abs(cx(p)-sl.cupX)<36&&anchored)
+    const onPad=q=>q.grounded&&q.standing===sl.plat&&
+      Math.abs(cx(q)-sl.anchorX)<56;
+    sl.anchored=onPad(P1)?1:onPad(P2)?2:0;
+    if(p.grounded&&p.standing===sl.plat&&Math.abs(cx(p)-sl.cupX)<40)
       inSling=sl;
   }
-  if(inSling&&inp.jumpHeld){
+  if(inSling&&inp.jumpHeld&&!inp.down){
+    if(inSling.occupant!==(p===P1?1:2)){inSling.aim=0;inSling.charge=0}
     inSling.occupant=p===P1?1:2;
     const before=inSling.charge;
-    inSling.charge=clamp(inSling.charge+dt/0.85,0,1);
-    if(Math.floor(before*6)!==Math.floor(inSling.charge*6))
-      AudioSys.slingCharge(inSling.charge);
-    p.vx=0;p.vy=0;p.squash=0.18+inSling.charge*0.3;p.face=1;
+    inSling.charge=clamp(inSling.charge+dt/1.2,0,1);
+    if(inp.left)inSling.aim=clamp((inSling.aim||0)-dt*1.7,-1,1);
+    if(inp.right)inSling.aim=clamp((inSling.aim||0)+dt*1.7,-1,1);
+    if(Math.floor(before*8)!==Math.floor(inSling.charge*8))
+      AudioSys.slingCharge(inSling.charge); // creak pitch rises
+    p.x=lerp(p.x,inSling.cupX-p.w/2,Math.min(1,dt*9)); // settle into cup
+    p.vx=0;p.vy=0;p.squash=0.16+inSling.charge*0.34;p.face=1;
     p.jumpBuf=0;p.coyote=0.11;
     return; // charging: no normal jump, no gravity
   }
-  if(inSling&&inSling.occupant===(p===P1?1:2)&&inSling.charge>0.10&&!inp.jumpHeld){
+  if(inSling&&inSling.occupant===(p===P1?1:2)&&!inp.jumpHeld){
     const c=inSling.charge;
-    inSling.charge=0;inSling.occupant=0;
-    p.vx=470+300*c;p.vy=-(430+240*c);
-    p.grounded=false;p.standing=null;p.jumpCut=true;p.squash=-0.55;p.face=1;
-    p.slingT=0.9;
-    AudioSys.slingLaunch();puff(cx(p),feet(p),20);sparkle(cx(p),cy(p));
-    for(let i=0;i<14;i++)G.particles.push({x:cx(p)-i*9,y:cy(p)+(Math.random()-0.5)*26,
-      vx:-260-Math.random()*220,vy:(Math.random()-0.5)*60,t:0,life:0.42,
-      r:3.5,col:'#ffd94d',grav:0});
-    say(p===P2?'咻——我飛啦！':'咻——！',1.4);
+    if(c>0.14&&!inp.down){
+      const shot=slingShot(inSling,p);
+      inSling.charge=0;inSling.aim=0;inSling.occupant=0;
+      inSling.lastFlyer=p===P1?1:2;
+      p.vx=shot.vx;p.vy=shot.vy;
+      p.grounded=false;p.standing=null;p.jumpCut=true;p.squash=-0.55;p.face=1;
+      p.slingT=1.7;G.slingGraceT=8; // rope pays out while partner follows
+      AudioSys.slingLaunch();puff(cx(p),feet(p),20);sparkle(cx(p),cy(p));
+      for(let i=0;i<16;i++)G.particles.push({x:cx(p)-i*10,y:cy(p)+(Math.random()-0.5)*28,
+        vx:-300-Math.random()*240,vy:(Math.random()-0.5)*60,t:0,life:0.45,
+        r:3.5,col:'#ffd94d',grav:0});
+      say(p===P2?'咻——我飛啦！':'咻——！',1.4);
+    }else{
+      // cancel: tiny hop, walk away freely, try again any time
+      inSling.charge=0;inSling.aim=0;inSling.occupant=0;
+      if(c>0.02&&!inp.down){p.vy=-430;p.grounded=false;p.standing=null;
+        p.jumpCut=true;p.squash=-0.3}
+    }
     p.jumpBuf=0;
   }else if(!inSling){
-    for(const sl of G.slings)if(sl.occupant===(p===P1?1:2)){sl.occupant=0;sl.charge=0}
+    for(const sl of G.slings)if(sl.occupant===(p===P1?1:2)){
+      sl.occupant=0;sl.charge=0;sl.aim=0}
   }
   // jumping (coyote + buffer + variable height)
   if(inp.jumpPressed)p.jumpBuf=0.18;else p.jumpBuf-=dt;
@@ -2576,6 +2610,13 @@ function stepPlayer(p,inp,dt,speedMul){
     if(best){
       p.y=bestTop-p.h;
       if(!wasGrounded&&fallSpeed>260){p.squash=clamp(fallSpeed/1600,0.15,0.5);AudioSys.land();puff(cx(p),bestTop,6)}
+      if(!wasGrounded&&(p.slingT||0)>0&&G.slings.some(sl=>best===sl.landPlat)){
+        p.slingT=0;p.squash=0.42;puff(cx(p),bestTop,16);sparkle(cx(p),cy(p));
+        const pt2=p===P1?P2:P1;
+        if(cx(pt2)<cx(p)-240){say(p===P2?'我到啦！換你站上彈弓～':'',2.0);
+          if(p===P1)toast('到啦！換夥伴站上彈弓彈過來 🛝')}
+        else if(p===P2)say('落地！漂亮～',1.3);
+      }
       if(!wasGrounded&&p.item==='spring'&&fallSpeed>520){
         p.vy=-640;p.grounded=false;p.standing=null;p.squash=-0.5;
         AudioSys.boing();puff(cx(p),bestTop,8)}
@@ -2711,6 +2752,11 @@ function ropeConstraint(dt){
     // when one partner anchors the other (the dangling bounce)
     if(a.grounded===b.grounded)accel*=0.55;
     if((a.slingT||0)>0||(b.slingT||0)>0)accel*=0.15; // just launched: let them fly
+    // v23: landing spot is farther than rope+cap from the anchor, so
+    // the rope must pay out during/after a sling flight or it yanks
+    // the flyer back into the pit (the real 'not usable' bug)
+    const slingGrace=(G.slingGraceT||0)>0;
+    if(slingGrace)accel*=0.03;
     accel=clamp(accel,-2600,7800);
     a.vx+=ux*accel*(wa/tot)*dt;a.vy+=uy*accel*(wa/tot)*dt;
     b.vx-=ux*accel*(wb/tot)*dt;b.vy-=uy*accel*(wb/tot)*dt;
@@ -2719,20 +2765,21 @@ function ropeConstraint(dt){
       p.squash=clamp(-stretch*0.0022,-0.32,0);
     // boing at the bottom of a strong bounce (rel flips + to -)
     G.ropeBoingCd=Math.max(0,(G.ropeBoingCd||0)-dt);
-    if(G.state==='play'&&stretch>42&&(G.ropePrevRel||0)>300&&rel<=60&&G.ropeBoingCd<=0){
+    if(!slingGrace&&G.state==='play'&&stretch>42&&(G.ropePrevRel||0)>300&&rel<=60&&G.ropeBoingCd<=0){
       G.ropeBoingCd=0.55;AudioSys.ropeBoing(clamp(stretch/95,0.35,1.25));
       const low=cy(a)>cy(b)?a:b;puff(cx(low),cy(low)+26,6);
       if(!low.grounded)low.squash=-0.34;
     }
-    // hard cap: never stretch into orbit
-    if(stretch>118){
-      const over=stretch-118;
+    // hard cap: never stretch into orbit (sling grace: much longer)
+    const cap=slingGrace?360:118;
+    if(stretch>cap){
+      const over=stretch-cap;
       a.x+=ux*over*(wa/tot);a.y+=uy*over*(wa/tot);
       b.x-=ux*over*(wb/tot);b.y-=uy*over*(wb/tot);
       if(rel>0){a.vx+=ux*rel*0.9*(wa/tot);a.vy+=uy*rel*0.9*(wa/tot);
         b.vx-=ux*rel*0.9*(wb/tot);b.vy-=uy*rel*0.9*(wb/tot)}
     }
-    if(stretch>30){G.creakT-=dt;
+    if(!slingGrace&&stretch>30){G.creakT-=dt;
       if(G.creakT<=0&&G.state==='play'){AudioSys.creak();G.creakT=0.5}}
   }
   G.ropePrevRel=rel;
@@ -3230,6 +3277,7 @@ function aiRescuePlan(r){
 }
 function tryStartRescue(dt){
   if((G.gravDir||1)<0||P1.bubble||P2.bubble||P1.swing||P2.swing)return;
+  if((P1.slingT||0)>0||(P2.slingT||0)>0)return; // sling flight is not dangling
   if(G.rescue||G.state!=='play'||G.rescueCd>0)return;
   for(const p of[P1,P2]){
     const partner=p===P1?P2:P1;
@@ -3418,6 +3466,7 @@ function update(dt){
   jumpQueued.p1=false;jumpQueued.p2=false;
   G.lastIn1=in1;G.lastIn2=in2;
   G.rescueCd=Math.max(0,G.rescueCd-dt);
+  G.slingGraceT=Math.max(0,(G.slingGraceT||0)-dt);
   if(G.rescue){updateRescue(dt,in1,in2);return} // wind cycle pauses too
   updateWind(dt);
   const sub=3,sdt=dt/sub;
@@ -3445,8 +3494,10 @@ function update(dt){
   updateBird(dt);
   if(G.state!=='play')return;
   checkEvents(dt);
-  // camera: midpoint, zoom out if separated
-  const mx=(cx(P1)+cx(P2))/2,my=(cy(P1)+cy(P2))/2;
+  // camera: midpoint, zoom out if separated; follow a sling flyer
+  let mx=(cx(P1)+cx(P2))/2;const my=(cy(P1)+cy(P2))/2;
+  const flyer=(P1.slingT>0&&!P1.grounded)?P1:(P2.slingT>0&&!P2.grounded)?P2:null;
+  if(flyer)mx=lerp(mx,cx(flyer),0.55);
   const sep=dist(cx(P1),cy(P1),cx(P2),cy(P2));
   let zoom=targetZoom(VW,VH,sep,Math.abs(cy(P1)-cy(P2)));
   if(windActive())zoom*=1-0.03*G.windState.strength; // gust: slight zoom-out
@@ -3867,39 +3918,69 @@ function drawWorld(t){
     ctx.strokeStyle='#33224d';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,13,8,0.25,Math.PI-0.25);ctx.stroke();
     ctx.restore();
   }
-  // slingshots: anchor pad, cup, elastic band, aim arc while charging
+  // slingshots v23: pulsing cup/anchor, step prompts, power meter
+  // with zones, TRUE trajectory dots + landing marker while charging
   for(const sl of G.slings){
+    const pulse=0.5+0.5*Math.sin(t*5);
+    const occ=sl.occupant===1?P1:sl.occupant===2?P2:null;
+    const nearCup=[P1,P2].some(q=>q.grounded&&q.standing===sl.plat&&
+      Math.abs(cx(q)-sl.cupX)<120);
+    const txt=(str,x,y,size,col)=>{ctx.font='900 '+size+'px "PingFang TC","Microsoft JhengHei",sans-serif';
+      ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=5;
+      ctx.strokeStyle='rgba(51,36,77,0.8)';ctx.strokeText(str,x,y);
+      ctx.fillStyle=col||'#fff';ctx.fillText(str,x,y)};
+    // anchor pad
     ctx.fillStyle=sl.anchored?'#2fbf71':'#ffb020';
-    ellipse(sl.anchorX,sl.y-3,40,11);
-    ctx.fillStyle='#fff';ctx.font='900 14px sans-serif';ctx.textAlign='center';
-    ctx.fillText(sl.anchored?'拉住啦！':'站這拉住',sl.anchorX,sl.y-26);
+    ellipse(sl.anchorX,sl.y-3,40+pulse*4,11+pulse*2);
+    ctx.strokeStyle='rgba(255,255,255,'+(0.45+pulse*0.5)+')';ctx.lineWidth=3;
+    ctx.beginPath();ctx.ellipse(sl.anchorX,sl.y-3,46+pulse*7,14+pulse*3,0,0,6.283);ctx.stroke();
+    txt(sl.anchored?'拉住啦！✓':'夥伴站這裡拉住',sl.anchorX,sl.y-30,15,
+      sl.anchored?'#b6ffd9':'#ffe9b0');
+    // cup + posts
     ctx.fillStyle='#7a5230';
     ctx.fillRect(sl.cupX+16,sl.y-92,10,92);ctx.fillRect(sl.cupX+40,sl.y-92,10,92);
     ctx.fillStyle='#e8506b';ellipse(sl.cupX+33,sl.y-96,17,12);
-    ctx.fillStyle='#fff';ctx.fillText('🛝 彈射',sl.cupX+8,sl.y-122);
-    const occ=sl.occupant===1?P1:sl.occupant===2?P2:null;
+    ctx.strokeStyle='rgba(255,217,77,'+(0.5+pulse*0.5)+')';ctx.lineWidth=3.5;
+    ctx.beginPath();ctx.ellipse(sl.cupX,sl.y-4,34+pulse*6,11+pulse*3,0,0,6.283);ctx.stroke();
     if(occ&&sl.charge>0){
-      const pull=sl.charge*54;
+      const shot=slingShot(sl,occ);
+      const pull=sl.charge*58;
       ctx.strokeStyle='#e8506b';ctx.lineWidth=6;ctx.lineCap='round';
       ctx.beginPath();ctx.moveTo(sl.cupX+21,sl.y-92);
-      ctx.lineTo(cx(occ)-pull*0.4,cy(occ));ctx.lineTo(sl.cupX+45,sl.y-92);ctx.stroke();
-      // aim arc preview
-      let ax=cx(occ),ay=cy(occ),avx=540+460*sl.charge,avy=-(500+330*sl.charge);
-      ctx.fillStyle='rgba(255,217,77,0.95)';
-      for(let i=0;i<16;i++){const dt2=0.09;
+      ctx.lineTo(cx(occ)-pull*0.45,cy(occ));ctx.lineTo(sl.cupX+45,sl.y-92);ctx.stroke();
+      // true trajectory: same solver as the actual launch
+      let ax=cx(occ),ay=feet(occ),avx=shot.vx,avy=shot.vy;
+      for(let i=0;i<40;i++){const dt2=0.04;
         avy+=GRAV*dt2;ax+=avx*dt2;ay+=avy*dt2;
-        if(i%2===0)ellipse(ax,ay,5.5,5.5)}
-      ctx.fillStyle='#fff';ctx.font='900 16px sans-serif';
-      ctx.fillText('放開就彈！',cx(occ),cy(occ)-86);
+        if(ay>=sl.landY&&avy>0)break;
+        if(i%2===0){ctx.fillStyle='rgba(255,217,77,0.95)';ellipse(ax,ay-24,5.5,5.5)}}
+      // landing marker at the solved target
+      ctx.strokeStyle='#ffd94d';ctx.lineWidth=4;
+      ctx.beginPath();ctx.ellipse(shot.targetX,sl.landY-4,30+pulse*6,10+pulse*2,0,0,6.283);ctx.stroke();
+      txt('🎯 落這裡',shot.targetX,sl.landY-34,15,'#ffe9b0');
+      // power meter with weak/good/max zones
+      const mw=168,mx0=cx(occ)-mw/2,my0=cy(occ)-128;
+      ctx.fillStyle='rgba(30,20,50,0.72)';rr(mx0-5,my0-5,mw+10,30,12);ctx.fill();
+      const zones=[[0,0.30,'#7ed957'],[0.30,0.78,'#ffd94d'],[0.78,1,'#ff8a5c']];
+      for(const [z0,z1,col] of zones){ctx.fillStyle=col;ctx.globalAlpha=0.4;
+        rr(mx0+z0*mw,my0,(z1-z0)*mw,20,7);ctx.fill();ctx.globalAlpha=1}
+      ctx.fillStyle=sl.charge<0.3?'#7ed957':sl.charge<0.78?'#ffd94d':'#ff8a5c';
+      if(sl.charge>0.01){rr(mx0,my0,Math.max(12,sl.charge*mw),20,7);ctx.fill()}
+      ctx.fillStyle='#fff';ctx.fillRect(mx0+sl.charge*mw-2,my0-3,4,26);
+      txt(sl.charge>=0.98?'滿了！放開飛出去！':'放開飛出去！←→ 調落點',
+        cx(occ),my0-22,17,'#fff');
+      if(!sl.anchored)txt('夥伴站圈圈拉住更穩（沒站也能彈）',
+        sl.anchorX,sl.y-58,14,'#ffe9b0');
     }else{
       ctx.strokeStyle='rgba(232,80,107,0.65)';ctx.lineWidth=5;ctx.lineCap='round';
       ctx.beginPath();ctx.moveTo(sl.cupX+21,sl.y-92);
       ctx.quadraticCurveTo(sl.cupX+33,sl.y-74,sl.cupX+45,sl.y-92);ctx.stroke();
+      txt(nearCup?'站上彈弓，按住跳蓄力！':'🛝 彈射繩',sl.cupX+8,sl.y-128,16,'#fff');
+      // safe landing zone
+      ctx.fillStyle='rgba(255,176,32,0.85)';
+      ellipse((sl.landPlat.x+sl.landPlat.x+sl.landPlat.w)/2,sl.landY-3,120,10);
+      txt('落點區',sl.landX+70,sl.landY-28,14,'#ffe9b0');
     }
-    ctx.fillStyle='rgba(255,176,32,0.9)';
-    ellipse(sl.landX,sl.landY-3,36,10);
-    ctx.fillStyle='#fff';ctx.font='900 13px sans-serif';
-    ctx.fillText('落點',sl.landX,sl.landY-24);
   }
   // portals (v17 one-way): purple ENTRY swirls fast with 入口
   // label; cyan EXIT is a calm hollow ring labeled 出口 (inert)
@@ -5505,7 +5586,7 @@ function sendSnapshot(){
     weather:G.weather,dark:G.dark?1:0,special:G.special,
     quake:G.quakeOn>0?1:0,
     sling:G.slings.map(sl=>[sl.occupant||0,Math.round(sl.charge*100)/100,
-      sl.anchored||0]),
+      sl.anchored||0,Math.round((sl.aim||0)*100)/100]),
     meteors:G.meteors.map(m=>[Math.round(m.x),Math.round(m.y),
       Math.round(m.gy),m.state==='warn'?0:1]),
     wind:G.windState?[G.windState.phase,Math.round(G.windState.t*100)/100,
@@ -5592,7 +5673,7 @@ function applySnapshot(snap){
   if('special' in snap)G.special=snap.special;
   if(snap.quake)G.shake=Math.max(G.shake,5);
   if(snap.sling)snap.sling.forEach((v,i)=>{const sl=G.slings[i];
-    if(sl){sl.occupant=v[0];sl.charge=v[1];sl.anchored=v[2]}});
+    if(sl){sl.occupant=v[0];sl.charge=v[1];sl.anchored=v[2];sl.aim=v[3]||0}});
   if(snap.meteors)G.meteors=snap.meteors.map(m=>({x:m[0],y:m[1],gy:m[2],
     state:m[3]?'fall':'warn',warn:0.5,vy:0}));
   const seesaws=G.platforms.filter(p=>p.type==='seesaw');
@@ -5813,7 +5894,7 @@ window.__TP={G,Net,Sel,CHARS,CHAR_KEYS,normChar,openSelect,openOnline,startHost,
   P1:()=>P1,P2:()=>P2,beginLevel,startPlay,nextLevel,restartLevel,goHome,
   genLevel,AudioSys,save:()=>save,MECH,SPECIAL,WEATHER,GEN_VER,
   setGenOpts:o=>{G.genOpts=o},setAutoPlay:v=>{G.autoPlay=!!v},
-  update,aiInput,checkEvents,updateWeather,updateBird,failTogether,
+  update,aiInput,checkEvents,updateWeather,updateBird,failTogether,slingShot,
   sendSnapshot,applySnapshot,snapshotSession,validateSession,
   teleport:(who,x,y)=>{const p=who===1?P1:P2;p.x=x;p.y=y;p.vx=0;p.vy=0},
   rescue:()=>G.rescue,startRescue,judgeRescuePress,needlePos:()=>G.rescue?needlePosOf(G.rescue):null,
