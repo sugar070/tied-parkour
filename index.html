@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>繩命共同體｜雙人綁繩跑酷</title>
-<!-- tied-parkour v23 slingshot usability (slow charge, power meter, true aim arc, safe landing, anchor optional) + OPEN door + gentle wind + cooperative AI --><style>
+<!-- tied-parkour v24 HUD fits phone width (responsive wrap, compact pills, all buttons visible) + slingshot + OPEN door + gentle wind + cooperative AI --><style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#2b2140;
     font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
@@ -13,8 +13,10 @@
   button{font-family:inherit;cursor:pointer;border:none}
   /* ---------- HUD ---------- */
   #hud{position:fixed;top:0;left:0;right:0;display:none;align-items:center;gap:8px;
+    flex-wrap:wrap;max-width:100vw;
     padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 8px calc(10px + env(safe-area-inset-left));
     z-index:20;pointer-events:none}
+  #hud>*{flex:none;max-width:100%}
   body.playing #hud{display:flex}
   .pill{background:rgba(30,20,50,.55);color:#fff;border-radius:999px;padding:6px 14px;
     font-size:15px;font-weight:700;backdrop-filter:blur(4px);white-space:nowrap;
@@ -93,11 +95,34 @@
   .cardSub{margin:10px 0 2px;font-size:clamp(16px,4vw,19px);color:#6d5585;line-height:1.6;font-weight:600;text-wrap:balance}
   .ctrlLine{text-wrap:balance}
   @media (max-width:560px){
+    /* v24: portrait phones — compact pills on row 1, buttons wrap to
+       row 2 right-aligned; nothing may overflow the viewport width */
+    .pill{font-size:12.5px;padding:4px 9px}
+    .pill small{display:none}
+    #hudFalls{display:none}
+    .iconBtn{width:40px;height:40px;font-size:16px}
+    #hud{gap:5px;row-gap:5px;
+      padding:calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 6px calc(8px + env(safe-area-inset-left))}
+    #hud .spacer{display:block;flex-basis:100%;height:0}
+    #btnSound{margin-left:auto}
+    /* two-row HUD is taller: push toast/rescue below it */
+    #toast{top:calc(104px + env(safe-area-inset-top));max-width:94vw;white-space:normal;text-align:center}
+    #rescueUI{top:calc(100px + env(safe-area-inset-top))}
+  }
+  @media (min-width:561px) and (max-width:900px){
+    /* tablet portrait: compact enough for one row even worst-case */
     .pill{font-size:13px;padding:5px 10px}
     .pill small{display:none}
     #hudFalls{display:none}
-    .iconBtn{width:37px;height:37px;font-size:16px}
+    .iconBtn{width:40px;height:40px;font-size:16px}
     #hud{gap:6px}
+  }
+  @media (max-height:300px){
+    /* landscape with Safari chrome: keep HUD one slim row */
+    .pill{font-size:12.5px;padding:4px 9px}
+    .pill small{display:none}
+    .iconBtn{width:40px;height:40px;font-size:16px}
+    #hud{gap:5px;padding-top:calc(5px + env(safe-area-inset-top));padding-bottom:5px}
   }
   .statRow{display:flex;justify-content:center;gap:22px;margin:14px 0 4px;font-size:19px;font-weight:800;color:#4a2b6b}
   /* toast */
@@ -1125,9 +1150,9 @@ function updateItemHUD(force){
   const parts=[];
   for(const p of[P1,P2]){
     if(p.shield)parts.push('🛡️');
-    else if(p.item&&p.itemT>0)parts.push(ITEMS[p.item].icon+' '+Math.ceil(p.itemT)+'s');
+    else if(p.item&&p.itemT>0)parts.push(ITEMS[p.item].icon+Math.ceil(p.itemT)+'s');
   }
-  if(G.ropeMulT>0&&!parts.some(x=>x.includes('🪢')))parts.push('🪢 '+Math.ceil(G.ropeMulT)+'s');
+  if(G.ropeMulT>0&&!parts.some(x=>x.includes('🪢')))parts.push('🪢'+Math.ceil(G.ropeMulT)+'s');
   const txt=parts.join(' ');
   if(force||el.textContent!==txt){el.textContent=txt;
     el.classList.toggle('hidden',!txt)}
@@ -4549,13 +4574,13 @@ function updateHUD(){
   $('hudFalls').textContent='💦 '+G.falls;
   const hk=$('hudKey');
   if(G.openDoor){hk.classList.remove('hidden');
-    hk.textContent='🔤 '+G.letters.map(l=>l.got?l.ch:'＿').join(' ')}
+    hk.textContent='🔤'+G.letters.map(l=>l.got?l.ch:'＿').join('')}
   else if(G.keyDoor){hk.classList.remove('hidden');
-    hk.textContent=G.key&&G.key.got?'🔑 拿到啦':'🔑 還沒拿'}
+    hk.textContent=G.key&&G.key.got?'🔑拿到啦':'🔑還沒拿'}
   else if(G.notesDoor){hk.classList.remove('hidden');
-    hk.textContent='🎵 '+notesGotCount()+'/'+G.notes.length}
+    hk.textContent='🎵'+notesGotCount()+'/'+G.notes.length}
   else if((G.gravDir||1)<0){hk.classList.remove('hidden');
-    hk.textContent='🔄 重力倒過來啦 ↑'}
+    hk.textContent='🔄重力↑'}
   else hk.classList.add('hidden');
 }
 function setMuted(m){AudioSys.unlock();AudioSys.setMuted(m);
