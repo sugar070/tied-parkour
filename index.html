@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>繩命共同體｜雙人綁繩跑酷</title>
-<!-- tied-parkour v24 HUD fits phone width (responsive wrap, compact pills, all buttons visible) + slingshot + OPEN door + gentle wind + cooperative AI --><style>
+<!-- tied-parkour v25 cloud platforms farther apart + dissipate faster (both players faster) + HUD fit + slingshot + OPEN door + gentle wind + cooperative AI --><style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#2b2140;
     font-family:"PingFang TC","Microsoft JhengHei","Noto Sans TC",system-ui,sans-serif;
@@ -730,7 +730,7 @@ function writeSession(o){
 function myCharNow(){
   return G.mode==='online'?(Net.role==='guest'?G.char2:G.char1):G.char1;
 }
-const GEN_VER=6; // v22 OPEN letter door; older resume saves restart the level
+const GEN_VER=7; // v25 cloud spacing; older resume saves restart the level
 function snapshotSession(){
   return {v:1,gen:GEN_VER,mode:G.mode,level:G.level,seed:G.levelSeedSalt,
     keyGot:!!(G.key&&G.key.got),
@@ -1049,7 +1049,7 @@ const MECH={
  gravity:{label:'重力開關',intro:'🔄 踩到開關，重力就會翻過來，兩個人一起倒著走天花板！再踩下一個開關就翻回來。看畫面上面的箭頭就知道現在哪邊是下面。'},
  fountain:{label:'噴泉水柱',intro:'⛲ 站進噴泉水柱裡，水會把你沖上高台，繩子再把夥伴拉上去。很好玩，試試看！'},
  size:{label:'變大變小',intro:'🍄✨ 紅色大蘑菇吃了會變大，可以撞碎裂開的石頭；藍色小蘑菇吃了會變小，可以鑽進小洞拿星星。效果一下子就沒了，兩個人各吃各的。'},
- cloud:{label:'雲朵平台',intro:'☁️ 雲朵站上去會慢慢下沉然後散掉，過幾秒又會長回來。不要在雲上發呆，跳跳跳快過去！'},
+ cloud:{label:'雲朵平台',intro:'☁️ 雲朵會消失，快跳！站上去雲就會變薄下沉，大約一秒多就散掉，兩個人站同一朵散得更快。過幾秒雲會長回來，不要在雲上等夥伴喔。'},
  ladder:{label:'爬梯子',intro:'🪜 梯子是真的可以爬的！走進梯子、按住跳就會往上爬，放開就停住，左右按可以離開梯子，爬到頂會自己跳上平台。'},
  windmill:{label:'風車葉片',intro:'🎡 大風車慢慢轉，跳上葉片站好，它會載你上去，到最高點跳到平台上。不要怕，葉片很寬很好站。'},
 };
@@ -1613,13 +1613,17 @@ function genLevel(level){
       addStars(p.x+492,ny-24,3,true);
       curX=p.x+p.w;curY=ny;
     }else if(mech==='cloud'){
+      /* v25: clouds farther apart (edge gaps 40->64px between clouds,
+         86->128px entry/exit) and heights vary more; still well inside
+         jump range (~258px flat, ~231px up 48px at run speed). */
       const p=addPlat(curX+gap,ny,225,snowIce());
-      let cxp=p.x+p.w+86;
-      [0,-34,0].forEach(dy=>{
-        addPlat(cxp,clamp(ny+dy,90,440),132,'cloud',{cloudT:0,cloudState:'solid'});
-        cxp+=172;});
-      const land=addPlat(cxp+6,ny,270,snowIce());
-      addStars(p.x+p.w+90,ny-92,3);
+      let cxp=p.x+p.w+128;
+      [-6,-54,-18].forEach(dy=>{
+        addPlat(cxp,clamp(ny+dy+(rng()*16-8),90,440),132,'cloud',
+          {cloudT:0,cloudState:'solid'});
+        cxp+=196;});
+      const land=addPlat(cxp+64,ny,270,snowIce());
+      addStars(p.x+p.w+150,ny-104,3);
       curX=land.x+land.w;curY=ny;
     }else if(mech==='windmill'){
       const p=addPlat(curX+gap,ny,285,snowIce());
@@ -1656,7 +1660,7 @@ function genLevel(level){
     if(mech&&segPlats.length){
       const fp=segPlats[0];
       G.props.push({x:fp.x+34,y:fp.baseY,icon:MECH_ICON[mech]||'⭐',
-        label:mech==='sling'?'站上彈弓・按住跳蓄力':MECH[mech].label});
+        label:mech==='sling'?'站上彈弓・按住跳蓄力':mech==='cloud'?'☁️ 雲朵會消失，快跳！':MECH[mech].label});
       if(G.stars.length===starIdx0)
         addStars((segX0+curX)/2-46,Math.min(...segPlats.map(q=>q.baseY))-88,3);
     }
@@ -1950,9 +1954,20 @@ function aiInput(dt,me,partner){
       else targetX=wm.x-190; // wait for a blade to come down
     }
   }
-  // clouds: keep hopping right, don't dawdle
-  if(me.standing&&me.standing.type==='cloud')
-    targetX=Math.max(targetX||0,cx(me)+240);
+  // clouds (v25): hop to the next cloud/landing right away, never
+  // wait ON a cloud; waiting for the partner happens on solid ground
+  // before the cloud stretch instead.
+  ai.cloudWait=false;
+  if(me.standing&&me.standing.type==='cloud'){
+    const nx=G.platforms.filter(pl=>pl.x>me.standing.x+40&&pl.solidNow)
+      .sort((a,b)=>a.x-b.x)[0];
+    targetX=Math.max(targetX||0,nx?nx.x+nx.w/2:cx(me)+240);
+  }else if(coop&&me.grounded&&me.standing&&
+      me.standing.type!=='cloud'&&me.standing.type!=='vanish'){
+    const nc=G.platforms.filter(pl=>pl.type==='cloud'&&pl.x>cx(me)&&
+      pl.x-cx(me)<240).sort((a,b)=>a.x-b.x)[0];
+    if(nc&&cx(partner)<cx(me)-300&&partner.grounded)ai.cloudWait=true;
+  }
   // key: go get it if I'm the closer one (or partner is past it)
   if(targetX===null&&G.key&&!G.key.got&&cx(me)<G.key.x+420&&
      (Math.abs(cx(me)-G.key.x)<=Math.abs(cx(partner)-G.key.x)+160||
@@ -2103,6 +2118,10 @@ function aiInput(dt,me,partner){
         say(lines[ai.waitLineIdx],1.7);ai.waitSayCd=11;
       }
     }
+  }
+  if(ai.cloudWait&&me.grounded&&
+     !(me.standing&&['cloud','vanish'].includes(me.standing.type))){
+    standStill=true;ai.coopWaiting=true;targetX=cx(me); // wait on solid
   }
   let dir=0;
   if(!standStill&&targetX!==null){
@@ -2290,18 +2309,25 @@ function updatePlatforms(dt){
       p.angle=lerp(p.angle,target,1-Math.pow(0.002,dt));
     }
     if(p.type==='cloud'){
-      const stood=[P1,P2].some(pl=>pl.standing===p);
+      /* v25: dissipates in ~1.35s under one player, ~0.82s under
+         both; thins/sinks/shakes with puff particles as warning;
+         respawns after ~2.7s with a puff-in. */
+      const stoodN=[P1,P2].filter(pl=>pl.standing===p).length;
       if(p.cloudState==='solid'){
-        if(stood){p.cloudT+=dt;p.y=p.baseY+Math.min(34,p.cloudT*30);
-          p.alpha=1-Math.min(0.75,p.cloudT*0.45);
-          if(p.cloudT>1.7){p.cloudState='gone';p.cloudT=0;p.solidNow=false;
-            p.alpha=0.12;AudioSys.cloudPuff();puff(p.x+p.w/2,p.y,10)}}
-        else{p.cloudT=Math.max(0,p.cloudT-dt*1.6);
-          p.y=p.baseY+Math.min(34,p.cloudT*30);p.alpha=1-Math.min(0.75,p.cloudT*0.45)}
+        if(stoodN){p.cloudT+=dt*(stoodN>1?1.65:1);
+          if(Math.random()<dt*20)puff(p.x+p.w/2,p.y+10,1);
+          if(p.cloudT>=1.35){p.cloudState='gone';p.cloudT=0;p.solidNow=false;
+            p.alpha=0.12;AudioSys.cloudPuff();puff(p.x+p.w/2,p.y,14)}}
+        else p.cloudT=Math.max(0,p.cloudT-dt*1.8);
+        const r=Math.min(1,p.cloudT/1.35);
+        p.y=p.baseY+r*38;p.alpha=1-r*0.82;
       }else{
         p.cloudT+=dt;
-        if(p.cloudT>2.8){p.cloudState='solid';p.cloudT=0;p.solidNow=true;
-          p.y=p.baseY;p.alpha=1}
+        const grow=Math.max(0,(p.cloudT-2.35)/0.35);
+        p.alpha=0.12+Math.min(1,grow)*0.88;
+        p.y=p.baseY+38*(1-Math.min(1,grow));
+        if(p.cloudT>=2.7){p.cloudState='solid';p.cloudT=0;p.solidNow=true;
+          p.y=p.baseY;p.alpha=1;puff(p.x+p.w/2,p.y+6,8)}
       }
     }
     p.dx=p.x-ox;p.dy=p.y-oy;
@@ -3673,17 +3699,27 @@ function drawPlatform(p,t){
   if(p.type==='seesaw'){
     ctx.translate(p.x+p.w/2,p.y+8);ctx.rotate(p.angle);ctx.translate(-(p.x+p.w/2),-(p.y+8));
   }
-  // body
-  ctx.fillStyle=th.plat;rr(p.x,p.y,p.w,p.h+16,9);ctx.fill();
-  ctx.fillStyle='rgba(0,0,0,0.20)';rr(p.x,p.y+p.h+2,p.w,12,6);ctx.fill();
+  // body (clouds are pure cloud puffs, no slab underneath)
+  if(p.type!=='cloud'){
+    ctx.fillStyle=th.plat;rr(p.x,p.y,p.w,p.h+16,9);ctx.fill();
+    ctx.fillStyle='rgba(0,0,0,0.20)';rr(p.x,p.y+p.h+2,p.w,12,6);ctx.fill();
+  }
   if(p.type==='cloud'){
+    const r=p.cloudState==='solid'?Math.min(1,(p.cloudT||0)/1.35)
+      :1-Math.min(1,Math.max(0,((p.cloudT||0)-2.35)/0.35));
+    const sc=1-r*0.38,shake=r>0.4?Math.sin(t*72+p.seed)*3*r:0;
     ctx.globalAlpha=p.alpha;
+    ctx.translate(p.x+p.w/2+shake,p.y+8);ctx.scale(sc,1-r*0.3);
+    ctx.translate(-(p.x+p.w/2),-(p.y+8));
     ctx.fillStyle='rgba(255,255,255,0.96)';
     ellipse(p.x+p.w/2,p.y+8,p.w/2,20);
     ellipse(p.x+30,p.y+2,34,17);ellipse(p.x+p.w-30,p.y+2,36,18);
     ellipse(p.x+p.w/2,p.y-6,42,19);
     ctx.fillStyle='rgba(170,210,240,0.8)';
     ellipse(p.x+p.w/2,p.y+16,p.w/2-14,10);
+    if(r>0.55){ctx.globalAlpha=1;ctx.fillStyle='rgba(70,120,180,0.98)';
+      ctx.font='900 15px sans-serif';ctx.textAlign='center';
+      ctx.fillText('快跳！',p.x+p.w/2,p.y+46)}
     ctx.globalAlpha=1;ctx.restore();return;
   }
   // top strip
@@ -5625,7 +5661,8 @@ function sendSnapshot(){
     sizes:[P1.sizeMul,P2.sizeMul],bubbles:[P1.bubble?1:0,P2.bubble?1:0],
     blocks:G.blocks.map(b=>b.broken?1:0).join(''),
     clouds:G.platforms.filter(q=>q.type==='cloud')
-      .map(q=>[q.solidNow?1:0,Math.round(q.alpha*100)/100,Math.round(q.y)]),
+      .map(q=>[q.solidNow?1:0,Math.round(q.alpha*100)/100,Math.round(q.y),
+        Math.round((q.cloudT||0)*100)/100,q.cloudState==='solid'?1:0]),
     items:{boxes:(G.itemBoxes||[]).map(b=>b.opened?1:0).join(''),
       p1:[P1.item||'',Math.round(P1.itemT*10)/10,P1.shield?1:0],
       p2:[P2.item||'',Math.round(P2.itemT*10)/10,P2.shield?1:0],
@@ -5692,7 +5729,8 @@ function applySnapshot(snap){
     if(G.blocks[i])G.blocks[i].broken=v==='1'});
   if(snap.clouds){const cls=G.platforms.filter(q=>q.type==='cloud');
     snap.clouds.forEach((v,i)=>{const q=cls[i];
-      if(q){q.solidNow=!!v[0];q.alpha=v[1];q.y=v[2]}})}
+      if(q){q.solidNow=!!v[0];q.alpha=v[1];q.y=v[2];
+        if(v.length>3){q.cloudT=v[3];q.cloudState=v[4]?'solid':'gone'}}})}
   if('weather' in snap)G.weather=snap.weather;
   if('dark' in snap)G.dark=!!snap.dark;
   if('special' in snap)G.special=snap.special;
